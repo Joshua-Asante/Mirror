@@ -131,3 +131,14 @@ def test_matched_draw_auroc():
     s = np.array([[0.1, 0.5], [0.4, 0.5], [0.3, 0.2]]); c = np.array([[0, 1], [1, 0], [1, 1]], bool)
     # input 0: correct {0.4,0.3} vs wrong {0.1} -> 2/2 ; input 1: correct {0.5,0.2} vs wrong {0.5} -> 0.5+0 = 0.5/2
     assert matched_draw_auroc(s, c) == pytest.approx((2 + 0.5) / 4)
+
+
+def test_matched_draw_per_input_sums_to_total_and_ci_brackets():
+    from mirror.metrics import bootstrap_ratio_ci, matched_draw_counts, matched_draw_per_input
+    rng = np.random.default_rng(1)
+    S = rng.random((6, 500)); C = rng.random((6, 500)) < 0.4
+    w, p = matched_draw_per_input(S, C)
+    tw, tp = matched_draw_counts(S, C)
+    assert w.sum() == pytest.approx(tw) and p.sum() == tp
+    lo, hi = bootstrap_ratio_ci(w, p, n_boot=500)
+    assert lo <= tw / tp <= hi

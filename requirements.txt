@@ -4,3 +4,5 @@ numpy>=1.26
 scikit-learn>=1.4
 matplotlib>=3.8
 pytest>=8
+# only for mirror/hf.py and tests/test_hf.py (LLM-scale experiments):
+transformers>=5

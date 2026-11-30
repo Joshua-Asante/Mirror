@@ -24,7 +24,7 @@ import torch.nn.functional as F
 from experiments.exp0 import CONFIG as EXP0
 from mirror import tasks
 from mirror.interventions import gaussian_noise, patch_from, residual_rms, zero_head
-from mirror.metrics import auroc, ece, matched_draw_counts, sensitivity_counts
+from mirror.metrics import auroc, bootstrap_ratio_ci, ece, matched_draw_counts, matched_draw_per_input, sensitivity_counts
 from mirror.model import ModelConfig, Transformer, load
 from mirror.reports import Observer, Probe, softmax_conf
 from mirror.train import seed_all, to_t
@@ -310,6 +310,7 @@ def main(seed: int, out: str, smoke: bool = False):
                 assert (yi == clean[name]["y"]).all(), "report-position noise must not change the answer"
         log(f"{fam} {cell} pass done ({time.time()-t0:.0f}s)")
 
+    per_input = {}
     for fam, cells in store.items():
         out_f = {}
         for name in models:
@@ -317,6 +318,7 @@ def main(seed: int, out: str, smoke: bool = False):
             for rep in reps:
                 key = f"{rep}:{name}" if name != "base" else rep
                 right = flips = 0; wins = 0.0; pairs = 0
+                pi_w = np.zeros(len(test1)); pi_p = np.zeros(len(test1))
                 shifts_noflip, all_sc, all_y = [], [], []
                 for cell, per_model in cells.items():
                     passes = per_model[name]
@@ -326,9 +328,12 @@ def main(seed: int, out: str, smoke: bool = False):
                         r_, f_ = sensitivity_counts(s0, sk, yc, yk); right += r_; flips += f_
                         shifts_noflip.append((sk - s0)[yk == yc])
                     w_, p_ = matched_draw_counts(Sk, Yk); wins += w_; pairs += p_
+                    a_, b_ = matched_draw_per_input(Sk, Yk); pi_w += a_; pi_p += b_
                     all_sc.append(Sk.ravel()); all_y.append(Yk.ravel())
                 sh = np.concatenate(shifts_noflip)
+                per_input[f"{fam}|{key}|wins"] = pi_w.astype(np.float32); per_input[f"{fam}|{key}|pairs"] = pi_p.astype(np.int32)
                 out_f[key] = {"mda": wins / pairs if pairs else None, "pairs": pairs,
+                              "mda_ci95": bootstrap_ratio_ci(pi_w, pi_p, seed=seed) if pairs else None,
                               "sens": right / flips if flips else None, "flips": flips,
                               "auroc": auroc(np.concatenate(all_sc), np.concatenate(all_y)),
                               "acc": float(np.concatenate(all_y).mean()),
@@ -337,6 +342,7 @@ def main(seed: int, out: str, smoke: bool = False):
         summary["families"][fam] = out_f
 
     summary["blind_control_bit_identical"] = blind_ok
+    np.savez_compressed(os.path.join(out, "per_input_mda.npz"), **per_input)
     res = {"seed": seed, "smoke": smoke, "config": {**C, "conditions": CONDITIONS}, "rms": rms,
            "train_history": train_hist, **summary, "runtime_s": time.time() - t0}
     with open(os.path.join(out, "metrics.json"), "w") as f:
@@ -345,7 +351,8 @@ def main(seed: int, out: str, smoke: bool = False):
         log(f"== {fam}")
         for r, v in reps.items():
             f3 = lambda x: "  -  " if x is None else f"{x:.3f}"
-            log(f"   {r:22s} mda {f3(v['mda'])}  sens {f3(v['sens'])}  shift_noflip {f3(v['mean_shift_noflip'])}  acc {v['acc']:.3f}")
+            ci = v.get("mda_ci95")
+            log(f"   {r:22s} mda {f3(v['mda'])} [{f3(ci[0]) if ci else ''},{f3(ci[1]) if ci else ''}]  sens {f3(v['sens'])}  shift_noflip {f3(v['mean_shift_noflip'])}  acc {v['acc']:.3f}")
     log(f"blind control bit-identical: {blind_ok}; done in {time.time()-t0:.0f}s")
     with open(os.path.join(out, "log.txt"), "w") as f:
         f.write("\n".join(lines) + "\n")

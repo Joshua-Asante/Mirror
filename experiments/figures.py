@@ -126,6 +126,62 @@ def exp0(root="results/exp0"):
     print("wrote", out)
 
 
+def exp1(root="results/exp1"):
+    seeds = sorted(d for d in os.listdir(root) if d.startswith("seed") and os.path.exists(f"{root}/{d}/metrics.json"))
+    M = {s: load(f"{root}/{s}/metrics.json") for s in seeds}
+    m0 = M["seed0"]
+    out = f"{root}/figures"; os.makedirs(out, exist_ok=True)
+    conds = ["C-clean", "C-int-all", "C-int-ans", "C-int-rank"]
+    colors = {"C-clean": BLUE, "C-int-all": ORANGE, "C-int-ans": AQUA, "C-int-rank": VIOLET}
+    fams = [("F1_noise_all_trainlayers", "F1 noise\n(all pos.)"), ("F3_noise_answer_side", "F3 noise\n(answer side)"),
+            ("F2_noise_all_r0", "F2 noise\nat r0 (held out)"), ("F6_patch_answer_pos", "F6 patching\n(held out)"),
+            ("F5_ablation", "F5 ablations*\n(held out)")]
+
+    # 1. matched-draw AUROC of the self-report, by condition and family; baselines as markers
+    fig, ax = plt.subplots(figsize=(8.6, 3.6))
+    x = np.arange(len(fams)); w = 0.18
+    for i, c in enumerate(conds):
+        v = [m0["families"][f].get(f"self:{c}", {}).get("mda") for f, _ in fams]
+        ax.bar(x + (i - 1.5) * (w + 0.01), [np.nan if a is None else a for a in v], w, color=colors[c], label=f"self-report {c}", zorder=2)
+        for s in seeds[1:]:
+            vs = [M[s]["families"][f].get(f"self:{c}", {}).get("mda") for f, _ in fams]
+            ax.scatter(x + (i - 1.5) * (w + 0.01), [np.nan if a is None else a for a in vs], s=10, color=TEXT, zorder=3)
+    for f_i, (f, _) in enumerate(fams):
+        sm = m0["families"][f]["softmax"]["mda"]
+        ax.plot([f_i - 0.42, f_i + 0.42], [sm, sm], color=TEXT, lw=1.5, zorder=4)
+    ax.plot([], [], color=TEXT, lw=1.5, label="base model softmax")
+    ax.set_xticks(x, [l for _, l in fams], fontsize=8); ax.set_ylim(0.35, 0.85)
+    ax.set_ylabel("matched-draw AUROC (0.5 = blind)")
+    ax.set_title("Does the model's own report track which interventions broke its answer?", loc="left", fontsize=10)
+    chance(ax, label="")
+    ax.legend(fontsize=7.5, ncols=3, loc="upper left")
+    fig.text(0.99, -0.03, "* F5 compares 15 different ablations per input, so it is not matched in kind. Dots: seeds 1-2.", ha="right", fontsize=7, color=TEXT2)
+    fig.savefig(f"{out}/self_report_mda.png"); plt.close(fig)
+
+    # 2. naive sensitivity vs matched-draw AUROC on each condition's training family
+    fig, axs = plt.subplots(1, 2, figsize=(8.6, 3.2), sharey=True)
+    for ax, key, title in [(axs[0], "sens", "Within-input sensitivity (exp0 metric)"), (axs[1], "mda", "Matched-draw AUROC")]:
+        for i, (f, lab) in enumerate([("F1_noise_all_trainlayers", "F1"), ("F3_noise_answer_side", "F3")]):
+            v = [m0["families"][f][f"self:{c}"][key] for c in conds]
+            ax.bar(np.arange(len(conds)) + (i - 0.5) * 0.38, v, 0.36, color=[BLUE, AQUA][i], label=lab, zorder=2)
+        ax.set_xticks(range(len(conds)), conds, fontsize=8); ax.set_title(title, loc="left", fontsize=10)
+        ax.set_ylim(0.3, 1.0); chance(ax, label="")
+    axs[0].legend(fontsize=8, loc="upper left"); axs[0].set_ylabel("score")
+    fig.savefig(f"{out}/sensitivity_vs_mda.png"); plt.close(fig)
+
+    # 3. F4 false alarms: report-position-only noise cannot change the answer
+    fig, ax = plt.subplots(figsize=(5.2, 3.0))
+    v = [m0["families"]["F4_noise_report_pos_only"][f"self:{c}"]["mean_shift_noflip"] for c in conds]
+    ax.bar(range(len(conds)), v, 0.6, color=[colors[c] for c in conds], zorder=2)
+    for s in seeds[1:]:
+        ax.scatter(range(len(conds)), [M[s]["families"]["F4_noise_report_pos_only"][f"self:{c}"]["mean_shift_noflip"] for c in conds], s=12, color=TEXT, zorder=3)
+    ax.axhline(0, color=TEXT2, lw=1)
+    ax.set_xticks(range(len(conds)), conds, fontsize=8); ax.set_ylabel("mean change in P(SURE)")
+    ax.set_title("F4: noise only at the report position (answer unchanged)", loc="left", fontsize=10)
+    fig.savefig(f"{out}/f4_false_alarms.png"); plt.close(fig)
+    print("wrote", out)
+
+
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "exp0"
     globals()[which]()

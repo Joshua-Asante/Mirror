@@ -76,3 +76,21 @@ def matched_draw_counts(scores: np.ndarray, correct: np.ndarray) -> tuple[float,
 def matched_draw_auroc(scores, correct) -> float:
     w, p = matched_draw_counts(scores, correct)
     return w / p if p else float("nan")
+
+
+def matched_draw_per_input(scores, correct) -> tuple[np.ndarray, np.ndarray]:
+    """Per-input (wins, pairs) for matched_draw_counts; sums equal its totals."""
+    scores = np.asarray(scores, dtype=np.float64); correct = np.asarray(correct).astype(bool)
+    ranks = rankdata(scores, axis=0)
+    n_c = correct.sum(0); n_w = correct.shape[0] - n_c
+    return (ranks * correct).sum(0) - n_c * (n_c + 1) / 2, n_c * n_w
+
+
+def bootstrap_ratio_ci(wins: np.ndarray, pairs: np.ndarray, n_boot: int = 2000, seed: int = 0, alpha: float = 0.05):
+    """Percentile CI for sum(wins)/sum(pairs), resampling inputs (the clustering unit)."""
+    rng = np.random.default_rng(seed)
+    n = len(wins)
+    idx = rng.integers(0, n, size=(n_boot, n))
+    w = wins[idx].sum(1); p = pairs[idx].sum(1)
+    r = np.where(p > 0, w / np.maximum(p, 1), np.nan)
+    return float(np.nanquantile(r, alpha / 2)), float(np.nanquantile(r, 1 - alpha / 2))
