@@ -94,3 +94,16 @@ def bootstrap_ratio_ci(wins: np.ndarray, pairs: np.ndarray, n_boot: int = 2000, 
     w = wins[idx].sum(1); p = pairs[idx].sum(1)
     r = np.where(p > 0, w / np.maximum(p, 1), np.nan)
     return float(np.nanquantile(r, alpha / 2)), float(np.nanquantile(r, 1 - alpha / 2))
+
+
+def bootstrap_diff_ci(w1, p1, w2, p2, n_boot: int = 2000, seed: int = 0, alpha: float = 0.05):
+    """Percentile CI for sum(w1)/sum(p1) - sum(w2)/sum(p2), resampling the same inputs for both.
+    Returns (point difference, lo, hi)."""
+    rng = np.random.default_rng(seed)
+    n = len(w1)
+    idx = rng.integers(0, n, size=(n_boot, n))
+    a = w1[idx].sum(1) / np.maximum(p1[idx].sum(1), 1); b = w2[idx].sum(1) / np.maximum(p2[idx].sum(1), 1)
+    ok = (p1[idx].sum(1) > 0) & (p2[idx].sum(1) > 0)
+    d = (a - b)[ok]
+    point = float(w1.sum() / max(p1.sum(), 1) - w2.sum() / max(p2.sum(), 1))
+    return point, float(np.quantile(d, alpha / 2)), float(np.quantile(d, 1 - alpha / 2))

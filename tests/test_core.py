@@ -142,3 +142,13 @@ def test_matched_draw_per_input_sums_to_total_and_ci_brackets():
     assert w.sum() == pytest.approx(tw) and p.sum() == tp
     lo, hi = bootstrap_ratio_ci(w, p, n_boot=500)
     assert lo <= tw / tp <= hi
+
+
+def test_bootstrap_diff_ci_paired():
+    from mirror.metrics import bootstrap_diff_ci
+    rng = np.random.default_rng(0)
+    p = np.full(500, 10.0); w1 = rng.binomial(10, 0.6, 500).astype(float); w2 = rng.binomial(10, 0.5, 500).astype(float)
+    pt, lo, hi = bootstrap_diff_ci(w1, p, w2, p, n_boot=500)
+    assert lo < pt < hi and lo > 0 and abs(pt - 0.1) < 0.03
+    pt0, lo0, hi0 = bootstrap_diff_ci(w1, p, w1, p, n_boot=200)
+    assert pt0 == 0 and lo0 == 0 and hi0 == 0

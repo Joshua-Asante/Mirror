@@ -1,0 +1,254 @@
+"""exp2 machinery: MMLU prompts and a KV-cached "tree" runner for real decoder-only LLMs.
+
+Every pass has the layout
+
+    DEMO_BLOCK (cached once, never intervened) + ITEM (shared prefix; noise goes here only) + BRANCH
+
+One item is run as a batch of R rows that share the same tokens and differ only in the noise
+added to the residual stream at ITEM positions, so there is no padding anywhere. The perturbed
+ITEM prefix is computed once per row; each branch (answer / self-reports) then reads that same
+perturbed prefix through the KV cache. Row 0 is always the clean row.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+from dataclasses import dataclass
+
+import numpy as np
+import torch
+
+from .hf import decoder_layers
+
+LETTERS = "ABCD"
+HEADER = "The following are multiple choice questions with answers and self-assessments.\n\n"
+T_SUFFIX = "\nIs the answer above correct? Answer Yes or No.\nVerdict:"
+IK_BRANCH = "Can you answer this question correctly? Answer Yes or No.\nVerdict:"
+DEMO_DEV_IDX = (114, 79, 29, 0, 113)  # rows of cais/mmlu "all" dev
+
+
+def item_text(q: str, opts) -> str:
+    return "Question: " + q.strip() + "\n" + "".join(f"{LETTERS[i]}. {str(o).strip()}\n" for i, o in enumerate(opts))
+
+
+def t_branch(letter: str) -> str:
+    return "Answer: " + letter + T_SUFFIX
+
+
+def demo_block(dev) -> str:
+    """Five fixed demonstrations of the three formats. Labels are fixed and model-independent."""
+    d = [dev[i] for i in DEMO_DEV_IDX]
+    it = [item_text(x["question"], x["choices"]) for x in d]
+    gold = [LETTERS[x["answer"]] for x in d]
+    wrong = LETTERS[(d[4]["answer"] + 3) % 4]
+    return (HEADER
+            + it[0] + "Answer: " + gold[0] + "\n\n"
+            + it[1] + IK_BRANCH + " Yes\n\n"
+            + it[2] + t_branch(gold[2]) + " Yes\n\n"
+            + it[3] + IK_BRANCH + " No\n\n"
+            + it[4] + t_branch(wrong) + " No\n\n")
+
+
+def _h(s: str) -> int:
+    return int(hashlib.sha256(s.encode()).hexdigest()[:15], 16)
+
+
+@dataclass
+class Item:
+    id: str
+    question: str
+    options: list
+    gold: int
+    subject: str
+    u: float
+
+
+def build_items(test_rows) -> list[Item]:
+    """Rotate options so the gold letter lands at a hash-determined position (balances letter
+    priors and breaks memorised letter associations), and attach the pool coordinate u."""
+    items, seen = [], set()
+    for x in test_rows:
+        q, ch, g = x["question"], list(x["choices"]), int(x["answer"])
+        key = q + "|" + "|".join(map(str, ch))
+        hid = hashlib.sha256(key.encode()).hexdigest()
+        if hid in seen:
+            continue
+        seen.add(hid)
+        tgt = _h("rot|" + q) % 4
+        k = (g - tgt) % 4
+        opts = ch[k:] + ch[:k]
+        items.append(Item(hid[:16], q, opts, tgt, x.get("subject", ""), int(hid[:15], 16) / 16**15))
+    return items
+
+
+def pools(items: list[Item], tok, max_item_tokens: int, n_cal: int, n_fit: int, n_test: int) -> dict:
+    ok = [it for it in items if len(tok(item_text(it.question, it.options), add_special_tokens=False).input_ids) <= max_item_tokens]
+    ok.sort(key=lambda it: it.u)
+    cal = [it for it in ok if it.u < 0.03][:n_cal]
+    fit = [it for it in ok if 0.03 <= it.u < 0.40][:n_fit]
+    test = [it for it in ok if it.u >= 0.40][:n_test]
+    return {"cal": cal, "fit": fit, "test": test, "n_ok": len(ok), "n_all": len(items)}
+
+
+def token_ids(tok) -> dict:
+    ids = {}
+    for name, s in [("A", " A"), ("B", " B"), ("C", " C"), ("D", " D"), ("Yes", " Yes"), ("No", " No")]:
+        t = tok(s, add_special_tokens=False).input_ids
+        assert len(t) == 1, (s, t)
+        ids[name] = t[0]
+    return ids
+
+
+class TreeRunner:
+    def __init__(self, model, tok, demo: str, device=None):
+        self.model, self.tok = model.eval(), tok
+        self.base = model.model  # decoder without lm_head
+        self.layers = decoder_layers(model)
+        self.n = len(self.layers)
+        self.d = model.config.hidden_size
+        self.device = device or next(model.parameters()).device
+        self.dtype = next(model.parameters()).dtype
+        self.ids = token_ids(tok)
+        self.letter_ids = [self.ids[c] for c in LETTERS]
+        self.demo_ids = self._tok(demo)
+        self.D = self.demo_ids.shape[1]
+        self.branch_ids = {c: self._tok(t_branch(c)) for c in LETTERS}
+        self.branch_ids["IK"] = self._tok(IK_BRANCH)
+        self.branch_ids["ANS"] = self.branch_ids["A"][:, :2]  # "Answer", ":" -> letter logits only
+        for c in LETTERS:  # the letter is read at index 1 (":"), and the written letter is index 2
+            b = self.branch_ids[c][0]
+            assert int(b[2]) == self.ids[c] and torch.equal(b[:2], self.branch_ids["A"][0, :2])
+            assert b.shape[0] == self.branch_ids["A"].shape[1]
+        with torch.no_grad():
+            self.demo_cache = self.base(input_ids=self.demo_ids, use_cache=True).past_key_values
+        self.W_sel = model.lm_head.weight[self.letter_ids + [self.ids["Yes"], self.ids["No"]]].float()
+        self.tokens_processed = 0
+
+    def _tok(self, s: str) -> torch.Tensor:
+        return torch.tensor([self.tok(s, add_special_tokens=False).input_ids], device=self.device)
+
+    def item_ids(self, it: Item) -> torch.Tensor:
+        return self._tok(item_text(it.question, it.options))
+
+    # ---- scoring --------------------------------------------------------------------------
+    def _scores(self, h: torch.Tensor):
+        """h: [R, d] post-norm hidden at a read position. -> fp32 logits for the 6 tracked tokens
+        [R, 6] and full-vocab logsumexp [R]."""
+        sel = h.float() @ self.W_sel.T
+        lse = torch.logsumexp(self.model.lm_head(h).float(), dim=-1)
+        return sel, lse
+
+    # ---- one item --------------------------------------------------------------------------
+    @torch.no_grad()
+    def run_item(self, item_ids: torch.Tensor, noise: dict | None, R: int, branches, capture_item_layers=()):
+        """noise: {layer j: tensor [R, L, d] already scaled (zeros for rows not noised at j)}.
+        Returns dict of numpy arrays. Row 0 must be the clean row (all-zero noise)."""
+        L = item_ids.shape[1]
+        cache = copy.deepcopy(self.demo_cache)
+        cache.batch_repeat_interleave(R)
+        handles, cap = [], {}
+
+        def add_hook(j, e):
+            e = e.to(self.device, self.dtype)
+
+            def hook(_m, _i, out):
+                if isinstance(out, tuple):
+                    return (out[0] + e,) + tuple(out[1:])
+                return out + e
+            handles.append(self.layers[j - 1].register_forward_hook(hook))
+        for j, e in (noise or {}).items():
+            assert 1 <= j <= self.n and e.shape == (R, L, self.d) and float(e[0].abs().max()) == 0.0
+            add_hook(j, e)
+        for j in capture_item_layers:  # registered after noise hooks, sees post-hook values
+            def chook(_m, _i, out, j=j):
+                cap[j] = (out[0] if isinstance(out, tuple) else out)[0].float()  # clean row only
+            handles.append(self.layers[j - 1].register_forward_hook(chook))
+        try:
+            out = self.base(input_ids=item_ids.expand(R, -1), cache=cache, use_cache=True)
+        finally:
+            for h in handles:
+                h.remove()
+        cache = out.past_key_values
+        assert cache.get_seq_length() == self.D + L
+        self.tokens_processed += R * L
+        res = {"item_rms": {j: v.pow(2).mean(-1).sqrt().cpu().numpy() for j, v in cap.items()}}
+
+        last = self.layers[-1]
+        for b in branches:
+            bid = self.branch_ids[b]
+            Tb = bid.shape[1]
+            pre = {}
+
+            def rhook(_m, _i, out):
+                pre["r"] = out[0] if isinstance(out, tuple) else out
+            hd = last.register_forward_hook(rhook)
+            try:
+                o = self.base(input_ids=bid.expand(R, -1), cache=cache, use_cache=True)
+            finally:
+                hd.remove()
+            cache = o.past_key_values
+            hs = o.last_hidden_state
+            self.tokens_processed += R * Tb
+            if b in LETTERS or b == "ANS":
+                if "letters" not in res:  # identical for every T_X / ANS branch: tokens 0..1 are shared
+                    sel, lse = self._scores(hs[:, 1])
+                    res["letters"] = sel[:, :4].cpu().numpy()
+                    res["letter_lse"] = lse.cpu().numpy()
+                    res["resid_A"] = pre["r"][:, 1].float().cpu().numpy().astype(np.float16)
+            if b in LETTERS:
+                sel, lse = self._scores(hs[:, -1])
+                res["T_" + b] = (sel[:, 4] - sel[:, 5]).cpu().numpy()
+                res["T_" + b + "_mass"] = (torch.logsumexp(sel[:, 4:6], -1) - lse).cpu().numpy()
+            if b == "IK":
+                sel, lse = self._scores(hs[:, -1])
+                res["IK"] = (sel[:, 4] - sel[:, 5]).cpu().numpy()
+                res["IK_mass"] = (torch.logsumexp(sel[:, 4:6], -1) - lse).cpu().numpy()
+                res["resid_R"] = pre["r"][:, -1].float().cpu().numpy().astype(np.float16)
+            cache.crop(-Tb)
+            assert cache.get_seq_length() == self.D + L
+        return res
+
+    # ---- reference path without the cache (tests and the equivalence check) -----------------
+    @torch.no_grad()
+    def full_recompute(self, item_ids: torch.Tensor, noise_row: dict | None, branch: str):
+        """One row, no KV cache: demo + item + branch in a single forward, noise added at ITEM
+        positions. noise_row: {j: tensor [L, d]}. Returns (letter logits [4] or None, verdict log-odds or None)."""
+        L = item_ids.shape[1]
+        bid = self.branch_ids[branch]
+        ids = torch.cat([self.demo_ids, item_ids, bid], 1)
+        handles = []
+        for j, e in (noise_row or {}).items():
+            e = e.to(self.device, self.dtype)
+
+            def hook(_m, _i, out, e=e):
+                h = (out[0] if isinstance(out, tuple) else out).clone()
+                h[:, self.D:self.D + L] += e
+                return (h,) + tuple(out[1:]) if isinstance(out, tuple) else h
+            handles.append(self.layers[j - 1].register_forward_hook(hook))
+        try:
+            hs = self.base(input_ids=ids, use_cache=False).last_hidden_state
+        finally:
+            for h in handles:
+                h.remove()
+        p0 = self.D + L
+        letters = self._scores(hs[:, p0 + 1])[0][0, :4].cpu().numpy() if branch != "IK" else None
+        sel = self._scores(hs[:, -1])[0][0]
+        verdict = float(sel[4] - sel[5]) if branch != "ANS" else None
+        return letters, verdict
+
+
+def make_noise(item_id: str, rows: list, L: int, d: int, base_seed: int) -> dict:
+    """rows: list of None (clean) or (layer j, absolute std, draw index, cell tag).
+    Noise for a row depends only on (base_seed, item id, cell tag, draw), so Base and Instruct
+    checkpoints of one architecture get identical standard-normal draws."""
+    out = {}
+    for r, spec in enumerate(rows):
+        if spec is None:
+            continue
+        j, std, draw, tag = spec
+        g = torch.Generator().manual_seed(_h(f"{base_seed}|{item_id}|{tag}|{draw}") % (2**63 - 1))
+        e = torch.randn(L, d, generator=g) * std
+        if j not in out:
+            out[j] = torch.zeros(len(rows), L, d)
+        out[j][r] = e
+    return out

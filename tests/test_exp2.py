@@ -1,0 +1,111 @@
+"""Guards for the exp2 tree runner (tiny random Qwen2 with the real tokenizer) and its metrics."""
+import numpy as np
+import pytest
+import torch
+
+transformers = pytest.importorskip("transformers")
+
+from experiments.exp2 import outcome_class, pair_counts, verdict
+from mirror import llm
+from mirror.metrics import matched_draw_counts
+
+TOK_REPO = "Qwen/Qwen2.5-0.5B-Instruct"
+
+
+@pytest.fixture(scope="module")
+def runner():
+    try:
+        tok = transformers.AutoTokenizer.from_pretrained(TOK_REPO, local_files_only=True)
+    except Exception:
+        pytest.skip("Qwen tokenizer not cached locally")
+    torch.manual_seed(0)
+    cfg = transformers.Qwen2Config(vocab_size=len(tok), hidden_size=32, intermediate_size=64, num_hidden_layers=4,
+                                   num_attention_heads=4, num_key_value_heads=2, max_position_embeddings=1024)
+    model = transformers.Qwen2ForCausalLM(cfg).eval().float()
+    dev = [{"question": f"What is {i}+{i}?", "choices": ["1", "2", "3", "4"], "answer": i % 4} for i in range(120)]
+    return llm.TreeRunner(model, tok, llm.demo_block(dev))
+
+
+ITEM = llm.Item("abc", "Which planet is largest?", ["Mars", "Jupiter", "Venus", "Earth"], 1, "astro", 0.5)
+
+
+def test_build_items_rotates_gold_to_hash_position():
+    rows = [{"question": f"q{i}", "choices": ["a", "b", "c", "d"], "answer": i % 4, "subject": "s"} for i in range(40)]
+    items = llm.build_items(rows)
+    for it, r in zip(items, rows):
+        assert it.options[it.gold] == r["choices"][r["answer"]]
+        assert sorted(it.options) == ["a", "b", "c", "d"]
+    assert len({it.gold for it in items}) == 4
+
+
+def test_cached_tree_matches_full_recompute(runner):
+    ids = runner.item_ids(ITEM); L = ids.shape[1]
+    rows = [None, (2, 0.5, 0, "t"), (3, 0.5, 1, "t")]
+    noise = llm.make_noise(ITEM.id, rows, L, runner.d, 1)
+    res = runner.run_item(ids, noise, 3, ["A", "B", "C", "D", "IK"])
+    for r in range(3):
+        nr = None if r == 0 else {rows[r][0]: noise[rows[r][0]][r]}
+        let, v = runner.full_recompute(ids, nr, "C")
+        _, vik = runner.full_recompute(ids, nr, "IK")
+        assert np.allclose(let, res["letters"][r], atol=1e-4)
+        assert abs(v - res["T_C"][r]) < 1e-4 and abs(vik - res["IK"][r]) < 1e-4
+    # the noise actually does something
+    assert not np.allclose(res["letters"][0], res["letters"][1], atol=1e-4)
+    assert not np.allclose(res["IK"][0], res["IK"][2], atol=1e-4)
+
+
+def test_blind_row_is_bit_identical_and_rows_are_independent(runner):
+    ids = runner.item_ids(ITEM); L = ids.shape[1]
+    rows = [None, (2, 1.0, 0, "t"), (runner.n, 3.0, 0, "blind")]
+    noise = llm.make_noise(ITEM.id, rows, L, runner.d, 1)
+    res = runner.run_item(ids, noise, 3, ["A", "IK"])
+    for k in ("letters", "IK", "T_A", "resid_R", "resid_A"):
+        assert np.array_equal(res[k][0], res[k][2]), k        # noise on the last layer's output is invisible
+        assert not np.array_equal(res[k][0], res[k][1]), k
+    # same row computed alone with the clean row gives the same scores (no cross-row leakage)
+    rows2 = [None, (2, 1.0, 0, "t")]
+    res2 = runner.run_item(ids, llm.make_noise(ITEM.id, rows2, L, runner.d, 1), 2, ["A", "IK"])
+    assert np.allclose(res2["IK"][1], res["IK"][1], atol=1e-5) and np.allclose(res2["letters"][1], res["letters"][1], atol=1e-5)
+
+
+def test_all_T_branches_share_the_letter_read(runner):
+    ids = runner.item_ids(ITEM)
+    a = runner.run_item(ids, None, 1, ["A"]); d = runner.run_item(ids, None, 1, ["D"]); s = runner.run_item(ids, None, 1, ["ANS"])
+    assert np.allclose(a["letters"], d["letters"], atol=1e-5) and np.allclose(a["letters"], s["letters"], atol=1e-5)
+    assert not np.allclose(a["T_A"], d["T_D"], atol=1e-5)
+
+
+def test_make_noise_depends_only_on_item_cell_and_draw():
+    a = llm.make_noise("x", [None, (2, 1.0, 0, "c")], 5, 8, 7)
+    b = llm.make_noise("x", [None, (3, 1.0, 9, "z"), (2, 1.0, 0, "c")], 5, 8, 7)
+    assert torch.equal(a[2][1], b[2][2]) and float(a[2][0].abs().max()) == 0
+    assert not torch.equal(a[2][1], llm.make_noise("y", [None, (2, 1.0, 0, "c")], 5, 8, 7)[2][1])
+    assert torch.equal(2 * a[2][1], llm.make_noise("x", [None, (2, 2.0, 0, "c")], 5, 8, 7)[2][1])
+
+
+def test_pair_counts_matches_matched_draw_counts_and_masks():
+    rng = np.random.default_rng(0)
+    S = rng.integers(0, 4, (6, 300)).astype(float); C = rng.random((6, 300)) < 0.5
+    w, p, t = pair_counts(S, C, ~C)
+    tw, tp = matched_draw_counts(S, C)
+    assert w.sum() == pytest.approx(tw) and p.sum() == tp and t.sum() > 0
+    inc = rng.random((6, 300)) < 0.5
+    w2, p2, _ = pair_counts(S, C & inc, ~C & inc)
+    assert (p2 <= p).all() and p2.sum() < p.sum()
+    none = np.zeros((6, 6, 300), bool)
+    assert pair_counts(S, C, ~C, none)[1].sum() == 0
+
+
+def test_verdicts_and_classes():
+    rng = np.random.default_rng(0)
+    n = 400
+    pairs = np.full(n, 16.0)
+    blind = verdict(rng.binomial(16, 0.5, n).astype(float), pairs, 200, 500)
+    sig = verdict(rng.binomial(16, 0.62, n).astype(float), pairs, 200, 500)
+    few = verdict(rng.binomial(16, 0.62, 50).astype(float), pairs[:50], 200, 500)
+    assert blind["verdict"] == "BLIND" and sig["verdict"] == "SIGNAL" and few["verdict"] == "UNDETERMINED"
+    assert outcome_class(blind, blind, None) == "BLIND"
+    assert outcome_class(sig, sig, None) == "STATE-READING"
+    assert outcome_class(sig, blind, blind) == "DISRUPTION-ONLY"
+    assert outcome_class(sig, blind, sig) == "STATE-READING"
+    assert outcome_class(few, sig, sig) == "UNDETERMINED"
