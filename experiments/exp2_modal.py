@@ -85,11 +85,19 @@ def analyze(model: str, smoke: bool = False, dtype: str = "bfloat16"):
 
 
 @app.local_entrypoint()
-def main(model: str, smoke: bool = False, stages: str = "download,extract,analyze", dtype: str = "bfloat16"):
+def main(model: str, smoke: bool = False, stages: str = "download,extract,analyze", dtype: str = "bfloat16",
+         spawn: bool = False):
+    """--spawn (use with `modal run --detach`): start extract with .spawn() and return at once, so a
+    dropped local connection cannot cancel the GPU call. Check progress with `modal app logs <app-id>`;
+    run `--stages analyze` once the app has stopped."""
     assert dtype in ("bfloat16", "float32")
     st = stages.split(",")
     if "download" in st:
         print(download.remote(model))
+    if "extract" in st and spawn:
+        call = extract.spawn(model, smoke, dtype)
+        print("extract spawned:", call.object_id, "- the client can exit now; run --stages analyze when the app stops")
+        return
     if "extract" in st:
         info = extract.remote(model, smoke, dtype)
         print("extract done:", {k: info.get(k) for k in ("timing", "equivalence", "modal")})
