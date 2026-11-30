@@ -110,8 +110,38 @@ within about 0.03.
    uniform shifts, and its chance level is 0.5, not 0. From exp1 on, matched-draw AUROC is the
    primary faithfulness metric, with sensitivity kept for continuity.
 
+## Relation to the earlier exp0 run (found afterwards)
+
+This run was written and executed without knowledge of an earlier exp0 implementation that sits
+on the unmerged branch `claude/exp0` ([PR #1](https://github.com/Joshua-Asante/Mirror/pull/1),
+2026-10-16). I found it on 2026-11-30, after this file and exp1's pre-registration were
+committed. So this is not the first exp0 run. It is an **independent replication with different
+code**: a 3-block model here against 2 blocks there, a different sequence layout, a different
+observer, and different noise scales. The two were not coordinated.
+
+| | Earlier run (`claude/exp0`, 3 seeds) | This run (seed 0 [seeds 1, 2]) |
+|---|---|---|
+| Clean accuracy | 0.78, 0.78, 0.78 | 0.80 [0.77, 0.74] |
+| Clean AUROC: observer / final probe / softmax | 0.93 / 0.92 / 0.93 | 0.92 / 0.93 / 0.92 |
+| P1 | held: its `probe@0` sees the length (AUROC 0.87) | mixed: here `probe@0` at `=` is a constant (0.50) |
+| P2 | held | confirmed |
+| P3, final probe sensitivity | failed, 0.48–0.61 by cell | failed, 0.51 pooled |
+| P3, softmax sensitivity | 0.52–0.94 by cell | 0.89 pooled |
+| P4 | held | confirmed |
+| P5 | partly supported (overconfident) | overconfident |
+| Verdict on the registered metric | confounded: a report that always falls scores 0.79–0.97 | inadequate: rewards uniform shifts, chance is 0.5 |
+| Replacement metric | direction-balanced sensitivity; rank correlation of Δreport with Δlog p(target) | matched-draw AUROC |
+
+The agreement is close on every shared quantity. Both runs also reached the same criticism of
+the pre-registered sensitivity metric by different routes, and the earlier run's
+recommendations for exp1 (a better metric, reports trained with interventions in the fit set,
+and activation patching) are what exp1 here does. The P1 difference is a design difference,
+not a disagreement: the earlier layout lets `probe@0` see the sequence length.
+
 ## Deviations and caveats
 
+- The addendum calls this the confirmatory run. It was written without knowledge of the earlier
+  run described above; read "confirmatory" as "the run those decision rules were fixed for".
 - No deviations from the addendum. The 0.72 stopping target was overshot (0.816), still inside
   the window.
 - Interventions at s ≥ 1 put the model at chance in most cells, so pooled intervened numbers
