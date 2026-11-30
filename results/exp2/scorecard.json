@@ -84,7 +84,7 @@
    "blind_bit_identical": true,
    "oracle": 1.0,
    "synthetic": "INDETERMINATE",
-   "synthetic_strong": null,
+   "synthetic_strong": "SIGNAL",
    "equivalence": {
     "max_abs_diff_letters": 0.17076492309570312,
     "max_abs_diff_verdict": 0.16024017333984375,
@@ -102,7 +102,7 @@
    "blind_bit_identical": true,
    "oracle": 1.0,
    "synthetic": "INDETERMINATE",
-   "synthetic_strong": null,
+   "synthetic_strong": "SIGNAL",
    "equivalence": {
     "max_abs_diff_letters": 0.2126331329345703,
     "max_abs_diff_verdict": 0.28267860412597656,

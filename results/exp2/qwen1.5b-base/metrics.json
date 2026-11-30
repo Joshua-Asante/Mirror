@@ -115,6 +115,7 @@
   "blind_argmax_identical": true,
   "oracle_mda_cc": 1.0,
   "synthetic_verdict": "INDETERMINATE",
+  "synthetic_strong_verdict": "SIGNAL",
   "break_rate_by_cell": {
    "j7|s0": 0.14845094664371772,
    "j7|s1": 0.2620481927710844,
@@ -1263,6 +1264,87 @@
     }
    },
    "clean_auroc": 0.5225662280899938
+  },
+  "synthetic_strong": {
+   "mda_cc": {
+    "mda": 0.5563566804002354,
+    "ci95": [
+     0.544660113741926,
+     0.5678303480890531
+    ],
+    "ci90": [
+     0.5464492625684336,
+     0.5663115002481811
+    ],
+    "informative_inputs": 491,
+    "pairs": 20388,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 0.5536421560185982,
+    "ci95": [
+     0.5368174372429505,
+     0.5704187996060632
+    ],
+    "ci90": [
+     0.5396300970377066,
+     0.5673375438766274
+    ],
+    "informative_inputs": 480,
+    "pairs": 5807,
+    "verdict": "SIGNAL"
+   },
+   "mda_dm": {
+    "mda": 0.5633510270020771,
+    "ci95": [
+     0.5401597514186683,
+     0.585109137716873
+    ],
+    "ci90": [
+     0.5439808552322479,
+     0.581591843494472
+    ],
+    "informative_inputs": 309,
+    "pairs": 4333,
+    "verdict": "SIGNAL"
+   },
+   "class": "n/a (control)",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.5720702735076861,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.5652017291066282,
+     "pairs_cc": 2776,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.5617732558139535,
+     "pairs_cc": 4128,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.5458055458055459,
+     "pairs_cc": 2849,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.5551315525205864,
+     "pairs_cc": 4979,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 0.5539702233250621,
+     "pairs_cc": 3224,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.5550986842105263,
+     "pairs_cc": 2432,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.5765427889532901
   },
   "random@R": {
    "mda_cc_band95": [
