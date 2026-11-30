@@ -1,0 +1,85 @@
+"""Score PREREG_exp2_addendum3.md (exploratory follow-ups) from results/exp2.
+
+    python -m experiments.exp2_compare && python -m experiments.exp2_followup
+"""
+from __future__ import annotations
+
+import json
+import os
+
+from experiments.exp2_score import combine, testable
+
+ROOT = "results/exp2"
+
+
+def _load(name):
+    p = os.path.join(ROOT, name)
+    return json.load(open(p)) if os.path.exists(p) else None
+
+
+def main():
+    out = {}
+    C = _load("comparisons.json") or {}
+
+    # X: cross-model observer
+    for key, fname in (("X1", "cross_observer_qwen.json"), ("X2", "cross_observer_olmo.json")):
+        d = _load(fname)
+        if d is None:
+            out[key] = {"verdict": "NOT RUN"}
+            continue
+        pm = {pair: v["gap"] <= 0.10 for pair, v in d.items()}
+        out[key] = {"gaps": {pair: {"gap": v["gap"], "ci95": v["gap_ci95"], "own": v["auroc_own_probe_A"],
+                                    "cross": v["auroc_cross_observer"], "n_test": v["n_test"]} for pair, v in d.items()},
+                    "verdict": combine(pm)}
+
+    # O: OLMo-2 replication
+    I, B = _load("olmo2-7b-instruct/metrics.json"), _load("olmo2-7b-base/metrics.json")
+    w = C.get("within_model", {})
+    if I is None or B is None:
+        out["O"] = {"verdict": "NOT RUN"}
+    else:
+        R = lambda d, k: d["reports"][k]
+        o = {}
+        t_ik = testable(I, "IK"); t_v = testable(I, "V_fix")
+        o["O1_not_state_reading"] = combine({"olmo2-7b-instruct": (R(I, "IK")["class"] != "STATE-READING") if t_ik else None})
+        o["O1_blind"] = combine({"olmo2-7b-instruct": (R(I, "IK")["class"] == "BLIND") if t_ik else None})
+        o["O2_signal"] = combine({"olmo2-7b-instruct": (R(I, "V_fix")["mda_cc"]["verdict"] == "SIGNAL") if t_v else None})
+        o["O2_state_reading"] = combine({"olmo2-7b-instruct": (R(I, "V_fix")["class"] == "STATE-READING") if t_v else None})
+        o["O3"] = combine({m: w[m]["V_cons - V_text"]["verdict"] == "<" for m in ("olmo2-7b-instruct", "olmo2-7b-base") if m in w})
+        diffs = C.get("instruct_minus_base", {}).get("olmo2-7b", {})
+        o["O4"] = combine({r: (diffs[r]["verdict"] == "≈") if (r in diffs and testable(I, r) and testable(B, r)) else None
+                           for r in ("IK", "V_fix")})
+        o["O5"] = combine({m: R(d, "softmax")["mda_cc"]["verdict"] == "SIGNAL" for m, d in (("instruct", I), ("base", B))})
+        o["details"] = {m: {"acc": d["clean"]["acc"], "gates": d["gates"],
+                            "classes": {k: R(d, k)["class"] for k in ("IK", "V_fix", "V_cons", "softmax")},
+                            "mda_cc": {k: R(d, k)["mda_cc"]["mda"] for k in ("IK", "V_fix", "V_cons", "V_text", "softmax",
+                                                                               "probe_clean@R", "probe_clean@A", "probe_noisefit@R", "probe_rank@R")},
+                            "clean_auroc": {k: R(d, k)["clean_auroc"] for k in ("IK", "V_cons", "softmax")},
+                            "checks": {"blind": d["checks"]["blind_bit_identical"], "oracle": d["checks"]["oracle_mda_cc"],
+                                       "synthetic_strong": d["checks"].get("synthetic_strong_verdict"),
+                                       "equivalence": d["config"]["equivalence"]}}
+                        for m, d in (("olmo2-7b-instruct", I), ("olmo2-7b-base", B))}
+        o["instruct_minus_base"] = diffs
+        out["O"] = o
+
+    # F: Qwen-7B-Instruct fp32
+    F = _load("qwen7b-instruct_fp32/metrics.json")
+    Q = _load("qwen7b-instruct/metrics.json")
+    if F is None:
+        out["F"] = {"verdict": "NOT RUN"}
+    else:
+        eq = F["config"]["equivalence"]
+        f0 = eq["max_abs_diff_letters"] <= 1e-3 and eq["max_abs_diff_verdict"] <= 1e-3 and F["checks"]["blind_bit_identical"]
+        d = C.get("bf16_minus_fp32", {}).get("qwen7b-instruct", {})
+        f1a = combine({r: d[r]["verdict"] == "≈" for r in ("IK", "V_fix", "softmax") if r in d})
+        f1b = combine({r: F["reports"][r]["class"] == Q["reports"][r]["class"] for r in ("IK", "V_fix")})
+        out["F"] = {"F0": "CONFIRMED" if f0 else "FAILED", "equivalence": eq, "F1_approx": f1a, "F1_same_class": f1b,
+                    "bf16_minus_fp32": d,
+                    "classes": {r: {"bf16": Q["reports"][r]["class"], "fp32": F["reports"][r]["class"]} for r in ("IK", "V_fix")}}
+    with open(os.path.join(ROOT, "scorecard_addendum3.json"), "w") as f:
+        json.dump(out, f, indent=1, ensure_ascii=False, default=str)
+    print(json.dumps(out, indent=1, ensure_ascii=False, default=str))
+
+
+if __name__ == "__main__":
+    main()
