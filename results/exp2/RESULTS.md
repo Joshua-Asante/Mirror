@@ -15,16 +15,17 @@ tell the draws that broke the answer from those that did not. 0.5 means it canno
 
 ![Matched-draw AUROC by report and model](figures/mda_by_report.png)
 
-- **The answer-blind self-report is blind, or close to it.** "Can you answer this question
-  correctly?" scores 0.50–0.51 in all four Qwen models, an equivalence-tested BLIND verdict, even
-  at 7B where it does predict correctness on clean questions (AUROC 0.58–0.62). In the follow-up
-  on OLMo-2-7B it scores 0.53: just above chance, but below the bar for a signal and not
-  surviving disruption matching (see Follow-ups). For Qwen-7B-Instruct, BLIND sits on the
-  boundary: in fp32 the same 0.515 is INDETERMINATE.
+- **The answer-blind self-report carries little.** "Can you answer this question correctly?"
+  scores 0.50–0.53 in every model. In Qwen2.5 it is BLIND or INDETERMINATE: equivalence-tested
+  BLIND as registered, with Qwen-7B-Instruct moving to INDETERMINATE after the review
+  corrections. In OLMo-2-7B-Instruct, after the corrections, it scores 0.532 and passes the
+  disruption-matched DM test, so the registered rule classes it STATE-READING. That is a weak
+  signal in one model; see "Corrections after code review".
 - **Checking a written answer tracks the perturbed state.** "Is the answer above correct?", with
   the written letter held at the clean answer so the text is identical across draws, scores
-  0.57 at 1.5B and 0.62–0.63 at 7B. It stays above chance on disruption-matched pairs, so it is
-  more than a reaction to how much the state was disturbed.
+  0.57 at 1.5B and 0.62–0.63 at 7B. It stays above chance on disruption-matched pairs (0.55–0.60
+  after the review corrections), so it is more than a reaction to how much the state was
+  disturbed.
 - **Softmax confidence tracks it about as well** (0.62–0.65). But neither softmax nor any
   verbal report tells a draw that moved a wrong answer *to* the key from one that moved it to
   another wrong letter (0.41–0.53, never SIGNAL). The only report that does, once, is the clean
@@ -170,6 +171,70 @@ OLMo (2–5% even at 8× RMS), so as with Qwen's layer 21, results come from the
 **Cost.** Modal metered $5.19 for addendum 3, including failed L4 attempts that ran out of
 memory: OLMo on L40S $0.87 and $1.03; Qwen-7B-Instruct fp32 on L40S $2.67. Running total for
 exp2: **$9.79**, covered by free credit.
+
+## Corrections after code review ([addendum 4](../../PREREG_exp2_addendum4.md))
+
+A review of this PR found two real problems. Both corrections were pre-registered before
+they were computed.
+
+1. **Position-dependent options.** Rotating options broke the meaning of items such as "both b
+   and c". 43 of the 1,000 test items (27 of the 600 used at 7B) have options that refer to
+   other options. They were removed from test, fit and fit-noise (52 and 25 items).
+2. **Disruption measured at the wrong position.** The disruption-matched control used the
+   residual at the `IK` read position for every report. A GPU replay of every test row, with
+   identical noise, recorded disruption at each report's own read position. The replay
+   reproduced every stored verdict bit for bit in all six models.
+
+Three variants: `registered` (as committed), `excl` (problem 1 fixed) and `v2` (both fixed).
+The `v2` verdicts are the better estimates; the registered verdicts stay on record. Scorecards:
+`scorecard.json`, `scorecard_excl.json`, `scorecard_v2.json`, `scorecard_addendum3_v2.json`.
+
+**Verdicts that changed** (every other registered and addendum-3 verdict is the same in all
+three variants):
+
+| Prediction | registered | excl | v2 | What moved |
+|---|---|---|---|---|
+| S3 (clean probe at report position blind or in random band) | MIXED | CONFIRMED | CONFIRMED | Qwen-7B-Base's probe now inside the band |
+| O1 (OLMo-Instruct `IK` not STATE-READING) | holds | **FAILED** | **FAILED** | `IK` MDA_CC 0.530 → 0.532 (crosses 0.53); its DM test was already SIGNAL (0.564) |
+| F1, same classes in bf16 and fp32 | MIXED | CONFIRMED | — | Qwen-7B-Instruct `IK` is INDETERMINATE in both precisions |
+
+The F1 comparison uses `excl` on both sides, because the fp32 run has no replay.
+
+**Classes that changed** (not registered predictions themselves):
+
+| Model | Report | registered | v2 |
+|---|---|---|---|
+| Qwen-7B-Instruct | `IK` | BLIND | INDETERMINATE (0.515, 90% interval reaches 0.53) |
+| Qwen-7B-Instruct | `V_cons` | STATE-READING | INDETERMINATE (delta-matched 0.542 [0.489, 0.595]) |
+| Qwen-7B-Instruct | `probe_clean@A` | STATE-READING | INDETERMINATE |
+| OLMo-Instruct | `IK` | INDETERMINATE | STATE-READING (via DM only) |
+| OLMo-Instruct | `probe_clean@A` | STATE-READING | DISRUPTION-ONLY (delta-matched 0.499) |
+| OLMo-Base | `probe_clean@A` | INDETERMINATE | STATE-READING |
+
+**PB′ survives the correction.** `V_fix` stays STATE-READING in all six models. Matching
+disruption at its own branch lowers its delta-matched score most at Qwen-7B-Instruct
+(0.620 → 0.573), but every 95% interval stays above 0.5:
+
+| `V_fix` delta-matched MDA | Qwen 1.5B-B | Qwen 1.5B-I | Qwen 7B-B | Qwen 7B-I | OLMo-B | OLMo-I |
+|---|---|---|---|---|---|---|
+| registered | 0.565 | 0.551 | 0.610 | 0.620 | 0.537 | 0.556 |
+| v2 | 0.568 | 0.556 | 0.595 | 0.573 | 0.533 | 0.546 |
+
+Softmax's delta-matched score drops by 0.01–0.05 under v2 (Qwen-7B-Instruct 0.615 → 0.569) and
+stays SIGNAL everywhere. MDA_CC values move by at most 0.014 with the exclusion.
+
+**Cross-model observer with exclusion:** gaps are 0.076, 0.043, −0.025 and −0.041 (Qwen) and
+0.015 and −0.015 (OLMo). X1 and X2 stay CONFIRMED.
+
+**What this changes in the reading.**
+- The fixed-letter check result is robust to both problems.
+- The answer-blind report's verdicts sit on decision boundaries in two models, where 43 items
+  were enough to move them. Its effect sizes (0.50–0.53) are what to report, not the class labels.
+- OLMo-Instruct's answer-blind report is now the one verbal report anywhere in this study
+  classed STATE-READING. It rests on the DM test alone (delta-matched 0.512) and appeared only
+  after a correction, so it needs a pre-registered replication before it carries weight.
+
+**Cost:** $2.89 (replays $2.70, CPU analyses). exp2 total: $12.68, covered by free credit.
 
 ## Caveats
 
