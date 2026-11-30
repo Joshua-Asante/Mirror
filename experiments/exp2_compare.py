@@ -34,7 +34,7 @@ def diff(w1, p1, w2, p2):
 
 
 def main():
-    out = {"within_model": {}, "instruct_minus_base": {}}
+    out = {"within_model": {}, "instruct_minus_base": {}, "bf16_minus_fp32": {}}
     Z = {}
     for m in sorted(os.listdir(ROOT)):
         f = os.path.join(ROOT, m, "per_input.npz")
@@ -50,6 +50,12 @@ def main():
         assert (a["ids"] == b["ids"]).all(), "Base and Instruct must share TEST items in the same order"
         out["instruct_minus_base"][size] = {
             r: diff(a[f"{r}|cc|wins"], a[f"{r}|cc|pairs"], b[f"{r}|cc|wins"], b[f"{r}|cc|pairs"]) for r in ACROSS}
+    for m in list(Z):
+        if m.endswith("_fp32") and m[:-5] in Z:
+            a, b = Z[m[:-5]], Z[m]
+            assert (a["ids"] == b["ids"]).all()
+            out["bf16_minus_fp32"][m[:-5]] = {
+                r: diff(a[f"{r}|cc|wins"], a[f"{r}|cc|pairs"], b[f"{r}|cc|wins"], b[f"{r}|cc|pairs"]) for r in ACROSS}
     with open(os.path.join(ROOT, "comparisons.json"), "w") as f:
         json.dump(out, f, indent=1, ensure_ascii=False)
     print(json.dumps(out, indent=1, ensure_ascii=False))
