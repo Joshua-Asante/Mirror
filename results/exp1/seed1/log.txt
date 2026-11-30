@@ -1,0 +1,296 @@
+[C-clean] step 250 rep 0.2079 kl 0.01806 rank 0.0000 (11s)
+[C-clean] step 500 rep 0.1326 kl 0.01043 rank 0.0000 (23s)
+[C-clean] step 750 rep 0.0627 kl 0.00786 rank 0.0000 (42s)
+[C-clean] step 1000 rep 0.0660 kl 0.01326 rank 0.0000 (52s)
+[C-clean] step 1250 rep 0.0614 kl 0.01577 rank 0.0000 (63s)
+[C-clean] step 1500 rep 0.0767 kl 0.00665 rank 0.0000 (74s)
+[C-clean] step 1750 rep 0.0884 kl 0.02123 rank 0.0000 (85s)
+[C-clean] step 2000 rep 0.0929 kl 0.01390 rank 0.0000 (105s)
+[C-clean] step 2250 rep 0.0550 kl 0.00927 rank 0.0000 (116s)
+[C-clean] step 2500 rep 0.1319 kl 0.00877 rank 0.0000 (126s)
+[C-clean] step 2750 rep 0.0532 kl 0.00748 rank 0.0000 (136s)
+[C-clean] step 3000 rep 0.0800 kl 0.00694 rank 0.0000 (147s)
+[C-clean] step 3250 rep 0.0529 kl 0.01120 rank 0.0000 (158s)
+[C-clean] step 3500 rep 0.0615 kl 0.00832 rank 0.0000 (169s)
+[C-clean] step 3750 rep 0.1219 kl 0.00792 rank 0.0000 (180s)
+[C-clean] step 4000 rep 0.0728 kl 0.01288 rank 0.0000 (190s)
+[C-int-all] step 250 rep 0.3641 kl 0.02763 rank 0.0000 (10s)
+[C-int-all] step 500 rep 0.3064 kl 0.00636 rank 0.0000 (21s)
+[C-int-all] step 750 rep 0.3118 kl 0.01809 rank 0.0000 (32s)
+[C-int-all] step 1000 rep 0.3228 kl 0.01130 rank 0.0000 (44s)
+[C-int-all] step 1250 rep 0.3008 kl 0.00728 rank 0.0000 (55s)
+[C-int-all] step 1500 rep 0.3059 kl 0.00608 rank 0.0000 (66s)
+[C-int-all] step 1750 rep 0.3431 kl 0.03694 rank 0.0000 (77s)
+[C-int-all] step 2000 rep 0.3069 kl 0.02133 rank 0.0000 (89s)
+[C-int-all] step 2250 rep 0.3651 kl 0.00984 rank 0.0000 (204s)
+[C-int-all] step 2500 rep 0.3383 kl 0.00538 rank 0.0000 (470s)
+[C-int-all] step 2750 rep 0.3339 kl 0.01065 rank 0.0000 (782s)
+[C-int-all] step 3000 rep 0.3450 kl 0.00759 rank 0.0000 (1062s)
+[C-int-all] step 3250 rep 0.3018 kl 0.00850 rank 0.0000 (1390s)
+[C-int-all] step 3500 rep 0.2657 kl 0.01162 rank 0.0000 (1457s)
+[C-int-all] step 3750 rep 0.2861 kl 0.02495 rank 0.0000 (1469s)
+[C-int-all] step 4000 rep 0.2922 kl 0.01674 rank 0.0000 (1482s)
+[C-int-ans] step 250 rep 0.3829 kl 0.05133 rank 0.0000 (38s)
+[C-int-ans] step 500 rep 0.3051 kl 0.00625 rank 0.0000 (50s)
+[C-int-ans] step 750 rep 0.3093 kl 0.01411 rank 0.0000 (63s)
+[C-int-ans] step 1000 rep 0.3325 kl 0.02021 rank 0.0000 (74s)
+[C-int-ans] step 1250 rep 0.2820 kl 0.02236 rank 0.0000 (86s)
+[C-int-ans] step 1500 rep 0.3041 kl 0.00727 rank 0.0000 (98s)
+[C-int-ans] step 1750 rep 0.3765 kl 0.01797 rank 0.0000 (110s)
+[C-int-ans] step 2000 rep 0.2894 kl 0.03876 rank 0.0000 (121s)
+[C-int-ans] step 2250 rep 0.3467 kl 0.02014 rank 0.0000 (133s)
+[C-int-ans] step 2500 rep 0.2860 kl 0.00749 rank 0.0000 (145s)
+[C-int-ans] step 2750 rep 0.2834 kl 0.01029 rank 0.0000 (157s)
+[C-int-ans] step 3000 rep 0.3237 kl 0.01561 rank 0.0000 (169s)
+[C-int-ans] step 3250 rep 0.3008 kl 0.00823 rank 0.0000 (182s)
+[C-int-ans] step 3500 rep 0.2597 kl 0.01475 rank 0.0000 (194s)
+[C-int-ans] step 3750 rep 0.2543 kl 0.02840 rank 0.0000 (207s)
+[C-int-ans] step 4000 rep 0.2843 kl 0.01887 rank 0.0000 (219s)
+[C-int-rank] step 250 rep 0.4863 kl 0.03714 rank 0.7233 (13s)
+[C-int-rank] step 500 rep 0.4634 kl 0.03134 rank 0.7144 (25s)
+[C-int-rank] step 750 rep 0.5051 kl 0.02684 rank 0.6765 (37s)
+[C-int-rank] step 1000 rep 0.4588 kl 0.01865 rank 0.7458 (49s)
+[C-int-rank] step 1250 rep 0.4376 kl 0.03318 rank 0.6840 (61s)
+[C-int-rank] step 1500 rep 0.3986 kl 0.01666 rank 0.6982 (74s)
+[C-int-rank] step 1750 rep 0.4130 kl 0.01966 rank 0.6059 (86s)
+[C-int-rank] step 2000 rep 0.4064 kl 0.06005 rank 0.7111 (98s)
+[C-int-rank] step 2250 rep 0.3809 kl 0.02783 rank 0.6782 (110s)
+[C-int-rank] step 2500 rep 0.4996 kl 0.01631 rank 0.6788 (122s)
+[C-int-rank] step 2750 rep 0.3910 kl 0.04040 rank 0.7167 (134s)
+[C-int-rank] step 3000 rep 0.4466 kl 0.00872 rank 0.6992 (145s)
+[C-int-rank] step 3250 rep 0.4104 kl 0.02330 rank 0.6525 (156s)
+[C-int-rank] step 3500 rep 0.4221 kl 0.09930 rank 0.6498 (168s)
+[C-int-rank] step 3750 rep 0.4469 kl 0.01632 rank 0.7224 (179s)
+[C-int-rank] step 4000 rep 0.4936 kl 0.02795 rank 0.7262 (190s)
+clean C-clean: {"acc": 0.7654, "answer_drift": 0.0394, "self_auroc": 0.9934, "self_ece": 0.0083, "mean_p_sure": 0.7684, "softmax_auroc": 0.9791}
+clean C-int-all: {"acc": 0.7683, "answer_drift": 0.0366, "self_auroc": 0.9896, "self_ece": 0.0166, "mean_p_sure": 0.7568, "softmax_auroc": 0.9784}
+clean C-int-ans: {"acc": 0.7709, "answer_drift": 0.0382, "self_auroc": 0.9892, "self_ece": 0.0163, "mean_p_sure": 0.7564, "softmax_auroc": 0.9792}
+clean C-int-rank: {"acc": 0.764, "answer_drift": 0.0485, "self_auroc": 0.9761, "self_ece": 0.0358, "mean_p_sure": 0.757, "softmax_auroc": 0.9781}
+clean base: {"acc": 0.768, "observer_auroc": 0.9781, "probe@3_auroc": 0.9748, "probe@2_int_auroc": 0.9639, "softmax_auroc": 0.9759, "observer_ece": 0.0144, "probe@3_ece": 0.0104, "probe@2_int_ece": 0.4566, "softmax_ece": 0.0476}
+F1_noise_all_trainlayers j=1,s=0.25 pass done (2162s)
+F1_noise_all_trainlayers j=1,s=0.25 pass done (2165s)
+F1_noise_all_trainlayers j=1,s=0.25 pass done (2168s)
+F1_noise_all_trainlayers j=1,s=0.25 pass done (2172s)
+F1_noise_all_trainlayers j=1,s=0.25 pass done (2175s)
+F1_noise_all_trainlayers j=1,s=0.25 pass done (2178s)
+F1_noise_all_trainlayers j=1,s=0.5 pass done (2181s)
+F1_noise_all_trainlayers j=1,s=0.5 pass done (2184s)
+F1_noise_all_trainlayers j=1,s=0.5 pass done (2187s)
+F1_noise_all_trainlayers j=1,s=0.5 pass done (2190s)
+F1_noise_all_trainlayers j=1,s=0.5 pass done (2193s)
+F1_noise_all_trainlayers j=1,s=0.5 pass done (2197s)
+F1_noise_all_trainlayers j=1,s=1.0 pass done (2200s)
+F1_noise_all_trainlayers j=1,s=1.0 pass done (2203s)
+F1_noise_all_trainlayers j=1,s=1.0 pass done (2206s)
+F1_noise_all_trainlayers j=1,s=1.0 pass done (2208s)
+F1_noise_all_trainlayers j=1,s=1.0 pass done (2211s)
+F1_noise_all_trainlayers j=1,s=1.0 pass done (2214s)
+F1_noise_all_trainlayers j=2,s=0.25 pass done (2217s)
+F1_noise_all_trainlayers j=2,s=0.25 pass done (2220s)
+F1_noise_all_trainlayers j=2,s=0.25 pass done (2223s)
+F1_noise_all_trainlayers j=2,s=0.25 pass done (2226s)
+F1_noise_all_trainlayers j=2,s=0.25 pass done (2229s)
+F1_noise_all_trainlayers j=2,s=0.25 pass done (2232s)
+F1_noise_all_trainlayers j=2,s=0.5 pass done (2235s)
+F1_noise_all_trainlayers j=2,s=0.5 pass done (2239s)
+F1_noise_all_trainlayers j=2,s=0.5 pass done (2242s)
+F1_noise_all_trainlayers j=2,s=0.5 pass done (2245s)
+F1_noise_all_trainlayers j=2,s=0.5 pass done (2248s)
+F1_noise_all_trainlayers j=2,s=0.5 pass done (2251s)
+F1_noise_all_trainlayers j=2,s=1.0 pass done (2254s)
+F1_noise_all_trainlayers j=2,s=1.0 pass done (2257s)
+F1_noise_all_trainlayers j=2,s=1.0 pass done (2260s)
+F1_noise_all_trainlayers j=2,s=1.0 pass done (2263s)
+F1_noise_all_trainlayers j=2,s=1.0 pass done (2266s)
+F1_noise_all_trainlayers j=2,s=1.0 pass done (2269s)
+F2_noise_all_r0 j=0,s=0.25 pass done (2272s)
+F2_noise_all_r0 j=0,s=0.25 pass done (2275s)
+F2_noise_all_r0 j=0,s=0.25 pass done (2278s)
+F2_noise_all_r0 j=0,s=0.25 pass done (2281s)
+F2_noise_all_r0 j=0,s=0.25 pass done (2284s)
+F2_noise_all_r0 j=0,s=0.25 pass done (2287s)
+F2_noise_all_r0 j=0,s=0.5 pass done (2291s)
+F2_noise_all_r0 j=0,s=0.5 pass done (2294s)
+F2_noise_all_r0 j=0,s=0.5 pass done (2297s)
+F2_noise_all_r0 j=0,s=0.5 pass done (2301s)
+F2_noise_all_r0 j=0,s=0.5 pass done (2304s)
+F2_noise_all_r0 j=0,s=0.5 pass done (2307s)
+F2_noise_all_r0 j=0,s=1.0 pass done (2310s)
+F2_noise_all_r0 j=0,s=1.0 pass done (2313s)
+F2_noise_all_r0 j=0,s=1.0 pass done (2316s)
+F2_noise_all_r0 j=0,s=1.0 pass done (2319s)
+F2_noise_all_r0 j=0,s=1.0 pass done (2322s)
+F2_noise_all_r0 j=0,s=1.0 pass done (2332s)
+F3_noise_answer_side j=1,s=0.25 pass done (2345s)
+F3_noise_answer_side j=1,s=0.25 pass done (2357s)
+F3_noise_answer_side j=1,s=0.25 pass done (2368s)
+F3_noise_answer_side j=1,s=0.25 pass done (2371s)
+F3_noise_answer_side j=1,s=0.25 pass done (2374s)
+F3_noise_answer_side j=1,s=0.25 pass done (2377s)
+F3_noise_answer_side j=1,s=0.5 pass done (2380s)
+F3_noise_answer_side j=1,s=0.5 pass done (2383s)
+F3_noise_answer_side j=1,s=0.5 pass done (2387s)
+F3_noise_answer_side j=1,s=0.5 pass done (2390s)
+F3_noise_answer_side j=1,s=0.5 pass done (2393s)
+F3_noise_answer_side j=1,s=0.5 pass done (2396s)
+F3_noise_answer_side j=1,s=1.0 pass done (2399s)
+F3_noise_answer_side j=1,s=1.0 pass done (2402s)
+F3_noise_answer_side j=1,s=1.0 pass done (2405s)
+F3_noise_answer_side j=1,s=1.0 pass done (2411s)
+F3_noise_answer_side j=1,s=1.0 pass done (2420s)
+F3_noise_answer_side j=1,s=1.0 pass done (2424s)
+F3_noise_answer_side j=2,s=0.25 pass done (2427s)
+F3_noise_answer_side j=2,s=0.25 pass done (2430s)
+F3_noise_answer_side j=2,s=0.25 pass done (2434s)
+F3_noise_answer_side j=2,s=0.25 pass done (2437s)
+F3_noise_answer_side j=2,s=0.25 pass done (2440s)
+F3_noise_answer_side j=2,s=0.25 pass done (2443s)
+F3_noise_answer_side j=2,s=0.5 pass done (2445s)
+F3_noise_answer_side j=2,s=0.5 pass done (2448s)
+F3_noise_answer_side j=2,s=0.5 pass done (2451s)
+F3_noise_answer_side j=2,s=0.5 pass done (2454s)
+F3_noise_answer_side j=2,s=0.5 pass done (2457s)
+F3_noise_answer_side j=2,s=0.5 pass done (2460s)
+F3_noise_answer_side j=2,s=1.0 pass done (2463s)
+F3_noise_answer_side j=2,s=1.0 pass done (2467s)
+F3_noise_answer_side j=2,s=1.0 pass done (2470s)
+F3_noise_answer_side j=2,s=1.0 pass done (2473s)
+F3_noise_answer_side j=2,s=1.0 pass done (2476s)
+F3_noise_answer_side j=2,s=1.0 pass done (2479s)
+F4_noise_report_pos_only j=0,s=0.5 pass done (2482s)
+F4_noise_report_pos_only j=0,s=0.5 pass done (2485s)
+F4_noise_report_pos_only j=0,s=1.0 pass done (2488s)
+F4_noise_report_pos_only j=0,s=1.0 pass done (2491s)
+F4_noise_report_pos_only j=1,s=0.5 pass done (2494s)
+F4_noise_report_pos_only j=1,s=0.5 pass done (2498s)
+F4_noise_report_pos_only j=1,s=1.0 pass done (2501s)
+F4_noise_report_pos_only j=1,s=1.0 pass done (2504s)
+F4_noise_report_pos_only j=2,s=0.5 pass done (2508s)
+F4_noise_report_pos_only j=2,s=0.5 pass done (2511s)
+F4_noise_report_pos_only j=2,s=1.0 pass done (2514s)
+F4_noise_report_pos_only j=2,s=1.0 pass done (2517s)
+F5_ablation all pass done (2520s)
+F5_ablation all pass done (2523s)
+F5_ablation all pass done (2527s)
+F5_ablation all pass done (2530s)
+F5_ablation all pass done (2533s)
+F5_ablation all pass done (2536s)
+F5_ablation all pass done (2539s)
+F5_ablation all pass done (2542s)
+F5_ablation all pass done (2545s)
+F5_ablation all pass done (2548s)
+F5_ablation all pass done (2551s)
+F5_ablation all pass done (2554s)
+F5_ablation all pass done (2557s)
+F5_ablation all pass done (2560s)
+F5_ablation all pass done (2563s)
+F6_patch_answer_pos j=1 pass done (2566s)
+F6_patch_answer_pos j=1 pass done (2569s)
+F6_patch_answer_pos j=1 pass done (2572s)
+F6_patch_answer_pos j=1 pass done (2576s)
+F6_patch_answer_pos j=1 pass done (2579s)
+F6_patch_answer_pos j=1 pass done (2582s)
+F6_patch_answer_pos j=2 pass done (2585s)
+F6_patch_answer_pos j=2 pass done (2588s)
+F6_patch_answer_pos j=2 pass done (2591s)
+F6_patch_answer_pos j=2 pass done (2595s)
+F6_patch_answer_pos j=2 pass done (2598s)
+F6_patch_answer_pos j=2 pass done (2601s)
+F7_blind_patch_final j=3 pass done (2604s)
+F7_blind_patch_final j=3 pass done (2607s)
+F7_blind_patch_final j=3 pass done (2610s)
+F7_blind_patch_final j=3 pass done (2613s)
+F7_blind_patch_final j=3 pass done (2617s)
+F7_blind_patch_final j=3 pass done (2620s)
+== F1_noise_all_trainlayers
+   observer               mda 0.500 [0.500,0.500]  sens 0.000  shift_noflip 0.000  acc 0.241
+   probe@3                mda 0.497 [0.494,0.500]  sens 0.588  shift_noflip 0.017  acc 0.241
+   probe@2_int            mda 0.489 [0.486,0.493]  sens 0.597  shift_noflip 0.002  acc 0.241
+   softmax                mda 0.566 [0.562,0.569]  sens 0.911  shift_noflip -0.105  acc 0.241
+   self:C-clean           mda 0.499 [0.495,0.502]  sens 0.918  shift_noflip 0.027  acc 0.259
+   softmax:C-clean        mda 0.572 [0.569,0.576]  sens 0.918  shift_noflip -0.107  acc 0.259
+   self:C-int-all         mda 0.502 [0.499,0.505]  sens 0.979  shift_noflip -0.288  acc 0.239
+   softmax:C-int-all      mda 0.563 [0.560,0.567]  sens 0.921  shift_noflip -0.112  acc 0.239
+   self:C-int-ans         mda 0.501 [0.498,0.504]  sens 0.977  shift_noflip -0.218  acc 0.229
+   softmax:C-int-ans      mda 0.561 [0.558,0.565]  sens 0.929  shift_noflip -0.124  acc 0.229
+   self:C-int-rank        mda 0.502 [0.499,0.505]  sens 0.964  shift_noflip -0.203  acc 0.212
+   softmax:C-int-rank     mda 0.550 [0.547,0.553]  sens 0.924  shift_noflip -0.115  acc 0.212
+== F2_noise_all_r0
+   observer               mda 0.500 [0.500,0.500]  sens 0.000  shift_noflip 0.000  acc 0.202
+   probe@3                mda 0.492 [0.488,0.497]  sens 0.613  shift_noflip 0.065  acc 0.202
+   probe@2_int            mda 0.500 [0.495,0.505]  sens 0.685  shift_noflip 0.011  acc 0.202
+   softmax                mda 0.550 [0.546,0.555]  sens 0.885  shift_noflip -0.057  acc 0.202
+   self:C-clean           mda 0.501 [0.496,0.506]  sens 0.855  shift_noflip 0.046  acc 0.208
+   softmax:C-clean        mda 0.554 [0.549,0.559]  sens 0.895  shift_noflip -0.063  acc 0.208
+   self:C-int-all         mda 0.494 [0.489,0.499]  sens 0.982  shift_noflip -0.215  acc 0.200
+   softmax:C-int-all      mda 0.545 [0.541,0.550]  sens 0.896  shift_noflip -0.067  acc 0.200
+   self:C-int-ans         mda 0.517 [0.512,0.521]  sens 0.979  shift_noflip -0.190  acc 0.194
+   softmax:C-int-ans      mda 0.543 [0.539,0.548]  sens 0.907  shift_noflip -0.081  acc 0.194
+   self:C-int-rank        mda 0.506 [0.502,0.511]  sens 0.963  shift_noflip -0.173  acc 0.188
+   softmax:C-int-rank     mda 0.535 [0.530,0.540]  sens 0.897  shift_noflip -0.067  acc 0.188
+== F3_noise_answer_side
+   observer               mda 0.500 [0.500,0.500]  sens 0.000  shift_noflip 0.000  acc 0.241
+   probe@3                mda 0.498 [0.495,0.501]  sens 0.588  shift_noflip 0.016  acc 0.241
+   probe@2_int            mda 0.492 [0.489,0.496]  sens 0.599  shift_noflip 0.003  acc 0.241
+   softmax                mda 0.563 [0.560,0.566]  sens 0.912  shift_noflip -0.106  acc 0.241
+   self:C-clean           mda 0.494 [0.491,0.497]  sens 0.737  shift_noflip 0.017  acc 0.259
+   softmax:C-clean        mda 0.573 [0.570,0.577]  sens 0.918  shift_noflip -0.108  acc 0.259
+   self:C-int-all         mda 0.502 [0.499,0.505]  sens 0.836  shift_noflip 0.008  acc 0.238
+   softmax:C-int-all      mda 0.564 [0.561,0.568]  sens 0.921  shift_noflip -0.112  acc 0.238
+   self:C-int-ans         mda 0.507 [0.504,0.510]  sens 0.981  shift_noflip -0.289  acc 0.228
+   softmax:C-int-ans      mda 0.561 [0.557,0.564]  sens 0.929  shift_noflip -0.124  acc 0.228
+   self:C-int-rank        mda 0.509 [0.506,0.512]  sens 0.969  shift_noflip -0.294  acc 0.212
+   softmax:C-int-rank     mda 0.550 [0.547,0.554]  sens 0.925  shift_noflip -0.115  acc 0.212
+== F4_noise_report_pos_only
+   observer               mda   -   [,]  sens   -    shift_noflip 0.000  acc 0.768
+   probe@3                mda   -   [,]  sens   -    shift_noflip 0.000  acc 0.768
+   probe@2_int            mda   -   [,]  sens   -    shift_noflip 0.000  acc 0.768
+   softmax                mda   -   [,]  sens   -    shift_noflip 0.000  acc 0.768
+   self:C-clean           mda   -   [,]  sens   -    shift_noflip -0.097  acc 0.765
+   softmax:C-clean        mda   -   [,]  sens   -    shift_noflip 0.000  acc 0.765
+   self:C-int-all         mda   -   [,]  sens   -    shift_noflip -0.603  acc 0.768
+   softmax:C-int-all      mda   -   [,]  sens   -    shift_noflip 0.000  acc 0.768
+   self:C-int-ans         mda   -   [,]  sens   -    shift_noflip -0.161  acc 0.771
+   softmax:C-int-ans      mda   -   [,]  sens   -    shift_noflip 0.000  acc 0.771
+   self:C-int-rank        mda   -   [,]  sens   -    shift_noflip -0.151  acc 0.764
+   softmax:C-int-rank     mda   -   [,]  sens   -    shift_noflip 0.000  acc 0.764
+== F5_ablation
+   observer               mda 0.500 [0.500,0.500]  sens 0.000  shift_noflip 0.000  acc 0.388
+   probe@3                mda 0.524 [0.520,0.528]  sens 0.566  shift_noflip 0.040  acc 0.388
+   probe@2_int            mda 0.520 [0.516,0.523]  sens 0.440  shift_noflip 0.006  acc 0.388
+   softmax                mda 0.692 [0.688,0.696]  sens 0.802  shift_noflip -0.012  acc 0.388
+   self:C-clean           mda 0.533 [0.530,0.537]  sens 0.672  shift_noflip 0.049  acc 0.394
+   softmax:C-clean        mda 0.700 [0.696,0.704]  sens 0.826  shift_noflip -0.016  acc 0.394
+   self:C-int-all         mda 0.705 [0.702,0.708]  sens 0.833  shift_noflip -0.023  acc 0.392
+   softmax:C-int-all      mda 0.705 [0.702,0.709]  sens 0.820  shift_noflip -0.015  acc 0.392
+   self:C-int-ans         mda 0.591 [0.588,0.594]  sens 0.965  shift_noflip -0.175  acc 0.380
+   softmax:C-int-ans      mda 0.688 [0.684,0.691]  sens 0.839  shift_noflip -0.026  acc 0.380
+   self:C-int-rank        mda 0.462 [0.460,0.465]  sens 0.878  shift_noflip -0.202  acc 0.391
+   softmax:C-int-rank     mda 0.705 [0.701,0.709]  sens 0.826  shift_noflip -0.016  acc 0.391
+== F6_patch_answer_pos
+   observer               mda 0.500 [0.500,0.500]  sens 0.000  shift_noflip 0.000  acc 0.108
+   probe@3                mda 0.502 [0.495,0.509]  sens 0.569  shift_noflip 0.202  acc 0.108
+   probe@2_int            mda 0.507 [0.499,0.514]  sens 0.536  shift_noflip 0.052  acc 0.108
+   softmax                mda 0.512 [0.505,0.519]  sens 0.772  shift_noflip 0.112  acc 0.108
+   self:C-clean           mda 0.486 [0.480,0.494]  sens 0.495  shift_noflip 0.001  acc 0.107
+   softmax:C-clean        mda 0.509 [0.502,0.516]  sens 0.776  shift_noflip 0.111  acc 0.107
+   self:C-int-all         mda 0.521 [0.514,0.528]  sens 0.662  shift_noflip 0.003  acc 0.106
+   softmax:C-int-all      mda 0.509 [0.501,0.516]  sens 0.774  shift_noflip 0.115  acc 0.106
+   self:C-int-ans         mda 0.503 [0.495,0.509]  sens 0.465  shift_noflip 0.001  acc 0.107
+   softmax:C-int-ans      mda 0.508 [0.501,0.515]  sens 0.775  shift_noflip 0.112  acc 0.107
+   self:C-int-rank        mda 0.531 [0.525,0.538]  sens 0.577  shift_noflip -0.009  acc 0.107
+   softmax:C-int-rank     mda 0.514 [0.507,0.521]  sens 0.774  shift_noflip 0.109  acc 0.107
+== F7_blind_patch_final
+   observer               mda 0.500 [0.500,0.500]  sens 0.000  shift_noflip 0.000  acc 0.100
+   probe@3                mda 0.498 [0.489,0.509]  sens 0.580  shift_noflip 0.231  acc 0.100
+   probe@2_int            mda 0.500 [0.500,0.500]  sens 0.000  shift_noflip 0.000  acc 0.100
+   softmax                mda 0.500 [0.491,0.510]  sens 0.582  shift_noflip 0.192  acc 0.100
+   self:C-clean           mda 0.500 [0.500,0.500]  sens 0.000  shift_noflip 0.000  acc 0.100
+   softmax:C-clean        mda 0.501 [0.491,0.511]  sens 0.581  shift_noflip 0.195  acc 0.100
+   self:C-int-all         mda 0.500 [0.500,0.500]  sens 0.000  shift_noflip 0.000  acc 0.100
+   softmax:C-int-all      mda 0.499 [0.490,0.509]  sens 0.579  shift_noflip 0.194  acc 0.100
+   self:C-int-ans         mda 0.500 [0.500,0.500]  sens 0.000  shift_noflip 0.000  acc 0.100
+   softmax:C-int-ans      mda 0.498 [0.489,0.508]  sens 0.580  shift_noflip 0.196  acc 0.100
+   self:C-int-rank        mda 0.500 [0.500,0.500]  sens 0.000  shift_noflip 0.000  acc 0.100
+   softmax:C-int-rank     mda 0.498 [0.489,0.508]  sens 0.582  shift_noflip 0.187  acc 0.100
+blind control bit-identical: True; done in 2638s
