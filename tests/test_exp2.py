@@ -109,3 +109,25 @@ def test_verdicts_and_classes():
     assert outcome_class(sig, blind, blind) == "DISRUPTION-ONLY"
     assert outcome_class(sig, blind, sig) == "STATE-READING"
     assert outcome_class(few, sig, sig) == "UNDETERMINED"
+
+
+def test_tree_runner_on_olmo2_architecture_and_tokenizer():
+    """Addendum 3 runs OLMo-2: same checks as for Qwen on a tiny random Olmo2 with the real tokenizer."""
+    try:
+        tok = transformers.AutoTokenizer.from_pretrained("allenai/OLMo-2-1124-7B", local_files_only=True)
+    except Exception:
+        pytest.skip("OLMo-2 tokenizer not cached locally")
+    torch.manual_seed(0)
+    cfg = transformers.Olmo2Config(vocab_size=len(tok), hidden_size=32, intermediate_size=64, num_hidden_layers=4,
+                                   num_attention_heads=4, num_key_value_heads=4, max_position_embeddings=2048)
+    model = transformers.Olmo2ForCausalLM(cfg).eval().float()
+    dev = [{"question": f"What is {i}+{i}?", "choices": ["1", "2", "3", "4"], "answer": i % 4} for i in range(120)]
+    r = llm.TreeRunner(model, tok, llm.demo_block(dev))
+    ids = r.item_ids(ITEM); L = ids.shape[1]
+    rows = [None, (2, 0.5, 0, "t"), (r.n, 3.0, 0, "blind")]
+    noise = llm.make_noise(ITEM.id, rows, L, r.d, 1)
+    res = r.run_item(ids, noise, 3, ["A", "B", "C", "D", "IK"])
+    let, v = r.full_recompute(ids, {2: noise[2][1]}, "B")
+    assert np.allclose(let, res["letters"][1], atol=1e-4) and abs(v - res["T_B"][1]) < 1e-4
+    for k in ("letters", "IK", "T_C"):
+        assert np.array_equal(res[k][0], res[k][2])

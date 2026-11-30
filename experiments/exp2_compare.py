@@ -14,7 +14,7 @@ from mirror.metrics import bootstrap_diff_ci
 ROOT = "results/exp2"
 WITHIN = [("softmax", "IK"), ("V_cons", "V_text"), ("probe_rank@R", "IK"), ("probe_clean@A", "softmax"), ("V_fix", "IK")]
 ACROSS = ["IK", "V_fix", "softmax"]
-SIZES = ["qwen1.5b", "qwen7b"]
+SIZES = ["qwen1.5b", "qwen7b", "olmo2-7b"]
 
 
 def rule(point, lo95, hi95, lo90, hi90):
