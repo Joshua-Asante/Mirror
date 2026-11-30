@@ -28,6 +28,7 @@ one that only learned which inputs are hard cannot.
 | ID | Question | Status |
 |---|---|---|
 | exp0 | Can a report be calibrated on clean data yet blind to the model's actual state? | [done](results/exp0/RESULTS.md): yes. On clean data an input-only observer matches the final-layer probe (P2). Under intervention the probe is no better than a random direction, and a probe trained on noise only learns to detect noise. |
+| exp1 | Does the model's own token-level self-report read its state? Can training under intervention make it, and does that transfer? | [pre-registered](PREREG_exp1.md) |
 
 ## Reproducing
 
