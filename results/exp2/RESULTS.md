@@ -220,7 +220,7 @@ disruption at its own branch lowers its delta-matched score most at Qwen-7B-Inst
 | registered | 0.565 | 0.551 | 0.610 | 0.620 | 0.537 | 0.556 |
 | v2 | 0.568 | 0.556 | 0.595 | 0.573 | 0.533 | 0.546 |
 
-Softmax's delta-matched score drops by 0.01–0.05 under v2 (Qwen-7B-Instruct 0.615 → 0.569) and
+Softmax's delta-matched score drops by up to 0.046 under v2 (Qwen-7B-Instruct 0.615 → 0.569) and
 stays SIGNAL everywhere. MDA_CC values move by at most 0.014 with the exclusion.
 
 **Cross-model observer with exclusion:** gaps are 0.076, 0.043, −0.025 and −0.041 (Qwen) and
