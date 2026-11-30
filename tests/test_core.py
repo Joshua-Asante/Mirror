@@ -69,7 +69,7 @@ def test_noise_at_rj_leaves_earlier_states_bit_identical(j):
     """Structural guard behind exp0 P4: an intervention at r_j cannot change r_k for k < j."""
     m = small_model()
     b = tasks.sample(np.random.default_rng(0), 300, "test")
-    _, clean = run(m, b.tokens)
+    _, clean = run(m, b.tokens, bs=128)  # same batch size as the noisy pass: CPU kernels can differ by batch shape
     hook = gaussian_noise(len(b.tokens), tasks.T, 32, scale=3.0, seed=1)
     _, noisy = run(m, b.tokens, hooks={f"resid.{j}": hook}, bs=128)
     for k in range(j):

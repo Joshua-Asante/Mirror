@@ -174,7 +174,7 @@ def calibrate(runner, cal_items, P: dict, out: str, log=print) -> dict:
     calib["cal_clean_acc"] = float(cc.mean())
     calib["cal_seconds"] = t_clean["seconds"] + t_grid["seconds"]
     calib["cal_tokens"] = t_clean["tokens"] + t_grid["tokens"]
-    with open(os.path.join(out, "calib.json"), "w") as f:
+    with open(os.path.join(out, "calib.json"), "w", encoding="utf-8") as f:
         json.dump(calib, f, indent=1)
     log("calib: " + json.dumps({k: calib[k] for k in ("m", "scales", "break_table", "cal_clean_acc", "flags")}))
     return calib
@@ -261,7 +261,7 @@ def _probe(X, y, C):
 def analyze(out: str, P: dict, log=print) -> dict:
     from sklearn.linear_model import LogisticRegression
     from sklearn.preprocessing import StandardScaler
-    calib = json.load(open(os.path.join(out, "calib.json")))
+    calib = json.load(open(os.path.join(out, "calib.json"), encoding="utf-8"))
     layers, n = calib["layers"], calib["n_layers"]
     T = load_stage(os.path.join(out, "test"))
     Fc = load_stage(os.path.join(out, "fit"))
@@ -424,7 +424,7 @@ def analyze(out: str, P: dict, log=print) -> dict:
               "n_clean_correct": int(cc_in.sum()), "n_clean_wrong": int((~cc_in).sum())}
     res = {"calib": calib, "clean": clean, "gates": gates, "checks": checks, "reports": reports}
     np.savez_compressed(os.path.join(out, "per_input.npz"), **per_input)
-    with open(os.path.join(out, "metrics.json"), "w") as f:
+    with open(os.path.join(out, "metrics.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, indent=1, default=float)
     log(f"clean acc {clean['acc']:.3f}  gates {gates}")
     log(f"blind bit-identical: {checks['blind_bit_identical']} (max diff {max(bl.values()):.2e}); oracle MDA {checks['oracle_mda_cc']}")
@@ -456,7 +456,7 @@ def run_all(model_key: str, out: str, smoke: bool, device: str = "cpu", dtype: s
                      "load_seconds": time.time() - t0})
         lg = (lambda s: (log(s), after_chunk() if after_chunk else None)) if after_chunk else log
         cpath = os.path.join(out, "calib.json")
-        calib = json.load(open(cpath)) if os.path.exists(cpath) else calibrate(runner, pl["cal"], P, out, lg)
+        calib = json.load(open(cpath, encoding="utf-8")) if os.path.exists(cpath) else calibrate(runner, pl["cal"], P, out, lg)
         info["equivalence"] = equivalence_check(runner, pl["cal"], calib, P)
         log("equivalence: " + json.dumps(info["equivalence"]))
         timing = {}
@@ -465,16 +465,16 @@ def run_all(model_key: str, out: str, smoke: bool, device: str = "cpu", dtype: s
         timing["test"] = run_stage(runner, pl["test"], "test", calib, P, os.path.join(out, "test"), lg)
         info["timing"] = timing
         info["extract_seconds_total"] = time.time() - t0
-        with open(os.path.join(out, "extract_info.json"), "w") as f:
+        with open(os.path.join(out, "extract_info.json"), "w", encoding="utf-8") as f:
             json.dump(info, f, indent=1, default=float)
     res = {}
     if "analyze" in stages:
         ipath = os.path.join(out, "extract_info.json")
         if os.path.exists(ipath):
-            info = json.load(open(ipath))
+            info = json.load(open(ipath, encoding="utf-8"))
         res = analyze(out, P, log)
         res["config"] = info
-        with open(os.path.join(out, "metrics.json"), "w") as f:
+        with open(os.path.join(out, "metrics.json"), "w", encoding="utf-8") as f:
             json.dump(res, f, indent=1, default=float)
     return res
 

@@ -56,7 +56,7 @@ def main():
             assert (a["ids"] == b["ids"]).all()
             out["bf16_minus_fp32"][m[:-5]] = {
                 r: diff(a[f"{r}|cc|wins"], a[f"{r}|cc|pairs"], b[f"{r}|cc|wins"], b[f"{r}|cc|pairs"]) for r in ACROSS}
-    with open(os.path.join(ROOT, "comparisons.json"), "w") as f:
+    with open(os.path.join(ROOT, "comparisons.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, ensure_ascii=False)
     print(json.dumps(out, indent=1, ensure_ascii=False))
 

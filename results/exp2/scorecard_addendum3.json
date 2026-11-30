@@ -1,5 +1,11 @@
 {
  "X1": {
+  "per_model": {
+   "qwen7b-instruct:qwen1.5b-instruct": true,
+   "qwen7b-base:qwen1.5b-base": true,
+   "qwen1.5b-instruct:qwen7b-instruct": true,
+   "qwen1.5b-base:qwen7b-base": true
+  },
   "gaps": {
    "qwen7b-instruct:qwen1.5b-instruct": {
     "gap": 0.08337301587301582,
@@ -45,6 +51,10 @@
   "verdict": "CONFIRMED"
  },
  "X2": {
+  "per_model": {
+   "olmo2-7b-instruct:qwen7b-instruct": true,
+   "olmo2-7b-base:qwen7b-base": true
+  },
   "gaps": {
    "olmo2-7b-instruct:qwen7b-instruct": {
     "gap": 0.02327358146323666,
@@ -70,13 +80,51 @@
   "verdict": "CONFIRMED"
  },
  "O": {
-  "O1_not_state_reading": "HOLDS IN THE ONLY TESTABLE MODEL (rule needs two)",
-  "O1_blind": "FAILED",
-  "O2_signal": "HOLDS IN THE ONLY TESTABLE MODEL (rule needs two)",
-  "O2_state_reading": "HOLDS IN THE ONLY TESTABLE MODEL (rule needs two)",
-  "O3": "CONFIRMED",
-  "O4": "MIXED",
-  "O5": "CONFIRMED",
+  "O1_not_state_reading": {
+   "per_model": {
+    "olmo2-7b-instruct": true
+   },
+   "verdict": "HOLDS IN THE ONLY TESTABLE MODEL (rule needs two)"
+  },
+  "O1_blind": {
+   "per_model": {
+    "olmo2-7b-instruct": false
+   },
+   "verdict": "FAILED"
+  },
+  "O2_signal": {
+   "per_model": {
+    "olmo2-7b-instruct": true
+   },
+   "verdict": "HOLDS IN THE ONLY TESTABLE MODEL (rule needs two)"
+  },
+  "O2_state_reading": {
+   "per_model": {
+    "olmo2-7b-instruct": true
+   },
+   "verdict": "HOLDS IN THE ONLY TESTABLE MODEL (rule needs two)"
+  },
+  "O3": {
+   "per_model": {
+    "olmo2-7b-instruct": true,
+    "olmo2-7b-base": true
+   },
+   "verdict": "CONFIRMED"
+  },
+  "O4": {
+   "per_model": {
+    "IK": true,
+    "V_fix": false
+   },
+   "verdict": "MIXED"
+  },
+  "O5": {
+   "per_model": {
+    "olmo2-7b-instruct": true,
+    "olmo2-7b-base": true
+   },
+   "verdict": "CONFIRMED"
+  },
   "details": {
    "olmo2-7b-instruct": {
     "acc": 0.58,
@@ -210,8 +258,21 @@
    "argmax_agreement": 1.0,
    "n_items": 8
   },
-  "F1_approx": "CONFIRMED",
-  "F1_same_class": "MIXED",
+  "F1_approx": {
+   "per_model": {
+    "IK": true,
+    "V_fix": true,
+    "softmax": true
+   },
+   "verdict": "CONFIRMED"
+  },
+  "F1_same_class": {
+   "per_model": {
+    "IK": false,
+    "V_fix": true
+   },
+   "verdict": "MIXED"
+  },
   "bf16_minus_fp32": {
    "IK": {
     "diff": -0.001862637414016155,

@@ -1,14 +1,18 @@
 {
+ "inputs": {
+  "metrics": "metrics.json",
+  "comparisons": "comparisons.json"
+ },
  "PA": {
   "per_model": {
    "qwen1.5b-instruct": null,
    "qwen7b-instruct": true
   },
+  "verdict": "HOLDS IN THE ONLY TESTABLE MODEL (rule needs two)",
   "classes": {
    "qwen1.5b-instruct": "BLIND",
    "qwen7b-instruct": "BLIND"
-  },
-  "verdict": "HOLDS IN THE ONLY TESTABLE MODEL (rule needs two)"
+  }
  },
  "PB": {
   "signal": {
@@ -33,13 +37,13 @@
    "qwen7b-base": false,
    "qwen7b-instruct": false
   },
+  "verdict": "FAILED",
   "sensitivity": {
    "qwen1.5b-base": 0.5103813136354561,
    "qwen1.5b-instruct": 0.5478152049223068,
    "qwen7b-base": 0.6022589052997394,
    "qwen7b-instruct": 0.6069600818833163
-  },
-  "verdict": "FAILED"
+  }
  },
  "PD": {
   "per_size": {
@@ -62,22 +66,52 @@
     "ece_clause": false
    }
   },
-  "clause1_verdict": "MIXED",
+  "clause1": {
+   "per_model": {
+    "qwen1.5b:IK": null,
+    "qwen1.5b:V_fix": null,
+    "qwen7b:IK": false,
+    "qwen7b:V_fix": true
+   },
+   "verdict": "MIXED"
+  },
   "clause2_verdict": "FAILED",
   "note": "ECE clause uses point estimates; the registered 95% interval excluding 0 is not computed (see RESULTS)"
  },
  "S1": {
+  "per_model": {
+   "qwen1.5b-base": false,
+   "qwen1.5b-instruct": false,
+   "qwen7b-base": false,
+   "qwen7b-instruct": false
+  },
+  "verdict": "FAILED",
   "gap": {
    "qwen1.5b-base": 0.10833925541922207,
    "qwen1.5b-instruct": 0.132994509571153,
    "qwen7b-base": 0.21637572953362427,
    "qwen7b-instruct": 0.20001322751322748
-  },
-  "verdict": "FAILED"
+  }
  },
  "S2": {
-  "cc": "CONFIRMED",
-  "dm": "FAILED",
+  "cc": {
+   "per_model": {
+    "qwen1.5b-base": true,
+    "qwen1.5b-instruct": true,
+    "qwen7b-base": true,
+    "qwen7b-instruct": true
+   },
+   "verdict": "CONFIRMED"
+  },
+  "dm": {
+   "per_model": {
+    "qwen1.5b-base": false,
+    "qwen1.5b-instruct": false,
+    "qwen7b-base": false,
+    "qwen7b-instruct": false
+   },
+   "verdict": "FAILED"
+  },
   "dm_values": {
    "qwen1.5b-base": 0.5058850680821602,
    "qwen1.5b-instruct": 0.4975767366720517,
@@ -86,19 +120,63 @@
   }
  },
  "S3": {
+  "per_model": {
+   "qwen1.5b-base": true,
+   "qwen1.5b-instruct": true,
+   "qwen7b-base": false,
+   "qwen7b-instruct": true
+  },
   "verdict": "MIXED"
  },
  "S4": {
+  "per_model": {
+   "qwen1.5b-base": null,
+   "qwen1.5b-instruct": null,
+   "qwen7b-base": true,
+   "qwen7b-instruct": true
+  },
   "verdict": "CONFIRMED"
  },
  "S5": {
-  "fit_layers": "FAILED",
-  "heldout": "FAILED",
-  "beats_IK": "FAILED"
+  "fit_layers": {
+   "per_model": {
+    "qwen1.5b-base": false,
+    "qwen1.5b-instruct": false,
+    "qwen7b-base": false,
+    "qwen7b-instruct": false
+   },
+   "verdict": "FAILED"
+  },
+  "heldout": {
+   "per_model": {
+    "qwen1.5b-base": false,
+    "qwen1.5b-instruct": false,
+    "qwen7b-base": null,
+    "qwen7b-instruct": null
+   },
+   "verdict": "FAILED"
+  },
+  "beats_IK": {
+   "per_model": {
+    "qwen1.5b-base": null,
+    "qwen1.5b-instruct": null,
+    "qwen7b-base": false,
+    "qwen7b-instruct": false
+   },
+   "verdict": "FAILED"
+  }
  },
  "S6": {
   "V_text_7b_instruct_ge_0.70": true,
-  "no_V_cons_over_V_text": "CONFIRMED"
+  "no_V_cons_over_V_text": {
+   "per_model": {
+    "qwen1.5b-base": null,
+    "qwen1.5b-instruct": true,
+    "qwen7b-base": true,
+    "qwen7b-instruct": true
+   },
+   "verdict": "CONFIRMED"
+  }
  },
  "checks": {
   "qwen1.5b-base": {

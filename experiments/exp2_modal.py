@@ -4,7 +4,7 @@
     modal run experiments/exp2_modal.py --model qwen1.5b-instruct             # full run
     modal run experiments/exp2_modal.py --model qwen1.5b-instruct --dtype float32   # fp32 robustness run
     modal run experiments/exp2_modal.py --model qwen7b-instruct --dtype float32 --gpu L40S   # 7B fp32 (addendum 3)
-    modal run experiments/exp2_modal.py --observer-pairs qwen7b-instruct:qwen1.5b-instruct   # addendum 3
+    modal run experiments/exp2_modal.py --observer-pairs qwen7b-instruct:qwen1.5b-instruct   # -> cross_observer_qwen.json
 
 Stages: download (CPU) -> extract (one L4 GPU, chunked and resumable) -> analyze (CPU).
 Weights, datasets and per-chunk activations live on the Volume `mirror-cache`; only the compact
@@ -65,13 +65,13 @@ def extract(model: str, smoke: bool = False, dtype: str = "bfloat16", gpu: str =
     t0 = time.time()
     out = _dir(model, smoke, dtype)
     run_all(model, out, smoke, device="cuda", dtype=dtype, stages=("extract",), after_chunk=volume.commit)
-    info = json.load(open(os.path.join(out, "extract_info.json")))
+    info = json.load(open(os.path.join(out, "extract_info.json"), encoding="utf-8"))
     hours = (time.time() - t0) / 3600
     info["modal"] = {"gpu": gpu, "gpu_name": torch.cuda.get_device_name(0), "torch": str(torch.__version__),
                      "this_invocation_hours": hours,
                      "this_invocation_est_usd": hours * (RATE_PER_HOUR[gpu] + 2 * RATE_PER_HOUR["cpu_core"] + mem_gib * RATE_PER_HOUR["gib"]),
                      "note": "a preempted and resumed job only reports its last invocation here; extract_seconds_total likewise"}
-    json.dump(info, open(os.path.join(out, "extract_info.json"), "w"), indent=1, default=float)
+    json.dump(info, open(os.path.join(out, "extract_info.json"), "w", encoding="utf-8"), indent=1, default=float)
     volume.commit()
     return json.loads(json.dumps(info, default=float))  # plain JSON types only: the caller has no torch
 
@@ -84,6 +84,16 @@ def analyze(model: str, smoke: bool = False, dtype: str = "bfloat16"):
     volume.commit()
     return {"metrics.json": open(os.path.join(out, "metrics.json"), "rb").read(),
             "per_input.npz": open(os.path.join(out, "per_input.npz"), "rb").read()}
+
+
+def observer_filename(pairs: str) -> str:
+    """cross_observer_<family>.json, named after the targets' model family, which is what
+    experiments/exp2_followup.py reads (X1: qwen, X2: olmo)."""
+    fams = {p.split(":")[0].split("2-")[0].split("-")[0].rstrip("0123456789.b") for p in pairs.split(",")}
+    fams = {"olmo" if f.startswith("olmo") else "qwen" if f.startswith("qwen") else f for f in fams}
+    if len(fams) != 1:
+        raise ValueError(f"observer pairs mix target families {sorted(fams)}; run one family per call or pass --observer-out")
+    return f"cross_observer_{fams.pop()}.json"
 
 
 @app.function(image=image, volumes={"/cache": volume}, cpu=4, memory=16384, timeout=1800)
@@ -101,17 +111,19 @@ def observer(pairs: str):
 
 @app.local_entrypoint()
 def main(model: str = "", smoke: bool = False, stages: str = "download,extract,analyze", dtype: str = "bfloat16",
-         spawn: bool = False, gpu: str = GPU, observer_pairs: str = ""):
+         spawn: bool = False, gpu: str = GPU, observer_pairs: str = "", observer_out: str = ""):
     """--spawn (use with `modal run --detach`): start extract with .spawn() and return at once, so a
     dropped local connection cannot cancel the GPU call. Check progress with `modal app logs <app-id>`;
     run `--stages analyze` once the app has stopped."""
     assert dtype in ("bfloat16", "float32") and gpu in RATE_PER_HOUR
     if observer_pairs:
         import json
+        name = observer_out or observer_filename(observer_pairs)
         res = observer.remote(observer_pairs)
         os.makedirs(os.path.join("results", "exp2"), exist_ok=True)
-        with open(os.path.join("results", "exp2", "cross_observer.json"), "w") as f:
+        with open(os.path.join("results", "exp2", name), "w", encoding="utf-8") as f:
             json.dump(res, f, indent=1)
+        print("wrote results/exp2/" + name)
         print(json.dumps(res, indent=1))
         return
     st = stages.split(",")

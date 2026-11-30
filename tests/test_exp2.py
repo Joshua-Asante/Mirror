@@ -54,14 +54,34 @@ def test_cached_tree_matches_full_recompute(runner):
     assert not np.allclose(res["IK"][0], res["IK"][2], atol=1e-4)
 
 
+def blind_vs_duplicate(r, ids, branches, keys):
+    """Run [clean, noised, BLIND] and [clean, noised, CLEAN DUPLICATE] as two batches of identical
+    shape. The blind row must equal the duplicate in the same position exactly: that separates
+    the intervention's effect (none, by construction) from numerical variation between row
+    positions, which some CPU builds show (~3e-8). The registered check (blind row vs row 0) is
+    reported too; it is exact on our CPU and GPU runs, but need not be on every platform."""
+    L = ids.shape[1]
+    rows_b = [None, (2, 1.0, 0, "t"), (r.n, 3.0, 0, "blind")]
+    rows_d = [None, (2, 1.0, 0, "t"), None]
+    nb = llm.make_noise(ITEM.id, rows_b, L, r.d, 1)
+    nd = llm.make_noise(ITEM.id, rows_d, L, r.d, 1)
+    res_b = r.run_item(ids, nb, 3, branches)
+    res_d = r.run_item(ids, nd, 3, branches)
+    registered = {}
+    for k in keys:
+        assert np.array_equal(res_b[k][2], res_d[k][2]), k     # blind == clean duplicate, same position
+        dup_gap = float(np.abs(res_d[k][2] - res_d[k][0]).max())
+        blind_gap = float(np.abs(res_b[k][2] - res_b[k][0]).max())
+        assert blind_gap <= dup_gap, k                           # no larger than row-position variation
+        registered[k] = blind_gap == 0.0
+        assert not np.array_equal(res_b[k][0], res_b[k][1]), k  # the noised row does change
+    return res_b, registered
+
+
 def test_blind_row_is_bit_identical_and_rows_are_independent(runner):
     ids = runner.item_ids(ITEM); L = ids.shape[1]
-    rows = [None, (2, 1.0, 0, "t"), (runner.n, 3.0, 0, "blind")]
-    noise = llm.make_noise(ITEM.id, rows, L, runner.d, 1)
-    res = runner.run_item(ids, noise, 3, ["A", "IK"])
-    for k in ("letters", "IK", "T_A", "resid_R", "resid_A"):
-        assert np.array_equal(res[k][0], res[k][2]), k        # noise on the last layer's output is invisible
-        assert not np.array_equal(res[k][0], res[k][1]), k
+    res, registered = blind_vs_duplicate(runner, ids, ["A", "IK"], ("letters", "IK", "T_A", "resid_R", "resid_A"))
+    print("registered blind check (blind row == row 0, exact):", registered)
     # same row computed alone with the clean row gives the same scores (no cross-row leakage)
     rows2 = [None, (2, 1.0, 0, "t")]
     res2 = runner.run_item(ids, llm.make_noise(ITEM.id, rows2, L, runner.d, 1), 2, ["A", "IK"])
@@ -129,5 +149,5 @@ def test_tree_runner_on_olmo2_architecture_and_tokenizer():
     res = r.run_item(ids, noise, 3, ["A", "B", "C", "D", "IK"])
     let, v = r.full_recompute(ids, {2: noise[2][1]}, "B")
     assert np.allclose(let, res["letters"][1], atol=1e-4) and abs(v - res["T_B"][1]) < 1e-4
-    for k in ("letters", "IK", "T_C"):
-        assert np.array_equal(res[k][0], res[k][2])
+    _, registered = blind_vs_duplicate(r, ids, ["A", "B", "C", "D", "IK"], ("letters", "IK", "T_C"))
+    print("registered blind check (blind row == row 0, exact):", registered)
