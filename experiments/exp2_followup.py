@@ -45,8 +45,8 @@ def main():
         o["O1_blind"] = combine({"olmo2-7b-instruct": (R(I, "IK")["class"] == "BLIND") if t_ik else None})
         o["O2_signal"] = combine({"olmo2-7b-instruct": (R(I, "V_fix")["mda_cc"]["verdict"] == "SIGNAL") if t_v else None})
         o["O2_state_reading"] = combine({"olmo2-7b-instruct": (R(I, "V_fix")["class"] == "STATE-READING") if t_v else None})
-        o["O3"] = combine({m: w[m]["V_cons - V_text"]["verdict"] == "<" for m in ("olmo2-7b-instruct", "olmo2-7b-base") if m in w})
-        diffs = C.get("instruct_minus_base", {}).get("olmo2-7b", {})
+        o["O3"] = combine({m: w[m]["V_cons - V_text"]["verdict"] == "<" for m in ("olmo2-7b-instruct", "olmo2-7b-base")})
+        diffs = C["instruct_minus_base"]["olmo2-7b"]  # KeyError if exp2_compare was not rerun
         o["O4"] = combine({r: (diffs[r]["verdict"] == "≈") if (r in diffs and testable(I, r) and testable(B, r)) else None
                            for r in ("IK", "V_fix")})
         o["O5"] = combine({m: R(d, "softmax")["mda_cc"]["verdict"] == "SIGNAL" for m, d in (("instruct", I), ("base", B))})
@@ -70,8 +70,8 @@ def main():
     else:
         eq = F["config"]["equivalence"]
         f0 = eq["max_abs_diff_letters"] <= 1e-3 and eq["max_abs_diff_verdict"] <= 1e-3 and F["checks"]["blind_bit_identical"]
-        d = C.get("bf16_minus_fp32", {}).get("qwen7b-instruct", {})
-        f1a = combine({r: d[r]["verdict"] == "≈" for r in ("IK", "V_fix", "softmax") if r in d})
+        d = C["bf16_minus_fp32"]["qwen7b-instruct"]
+        f1a = combine({r: d[r]["verdict"] == "≈" for r in ("IK", "V_fix", "softmax")})  # KeyError if a report is missing
         f1b = combine({r: F["reports"][r]["class"] == Q["reports"][r]["class"] for r in ("IK", "V_fix")})
         out["F"] = {"F0": "CONFIRMED" if f0 else "FAILED", "equivalence": eq, "F1_approx": f1a, "F1_same_class": f1b,
                     "bf16_minus_fp32": d,

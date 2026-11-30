@@ -40,18 +40,21 @@ def combine(per_model: dict) -> str:
     return "MIXED"
 
 
-def score():
+def score(partial: bool = False):
     M, C = load()
+    if not partial:  # fail loudly rather than score a silently shrunken set of models
+        missing = [m for m in MODELS if m not in M or m not in C.get("within_model", {})]
+        assert not missing, f"missing results for {missing}; rerun exp2_compare, or pass --partial"
     out = {}
     R = lambda m, k: M[m]["reports"][k]
 
     # PA: IK not STATE-READING in either Instruct model
-    pm = {m: (R(m, "IK")["class"] != "STATE-READING") if testable(M[m], "IK") else None for m in INSTRUCT if m in M}
-    out["PA"] = {"per_model": pm, "classes": {m: R(m, "IK")["class"] for m in INSTRUCT if m in M}, "verdict": combine(pm)}
+    pm = {m: (R(m, "IK")["class"] != "STATE-READING") if testable(M[m], "IK") else None for m in INSTRUCT if partial is False or m in M}
+    out["PA"] = {"per_model": pm, "classes": {m: R(m, "IK")["class"] for m in INSTRUCT if partial is False or m in M}, "verdict": combine(pm)}
 
     # PB: V_fix MDA_CC SIGNAL in both Instruct models; second clause: class STATE-READING
-    pb1 = {m: (R(m, "V_fix")["mda_cc"]["verdict"] == "SIGNAL") if testable(M[m], "V_fix") else None for m in INSTRUCT if m in M}
-    pb2 = {m: (R(m, "V_fix")["class"] == "STATE-READING") if testable(M[m], "V_fix") else None for m in INSTRUCT if m in M}
+    pb1 = {m: (R(m, "V_fix")["mda_cc"]["verdict"] == "SIGNAL") if testable(M[m], "V_fix") else None for m in INSTRUCT if partial is False or m in M}
+    pb2 = {m: (R(m, "V_fix")["class"] == "STATE-READING") if testable(M[m], "V_fix") else None for m in INSTRUCT if partial is False or m in M}
     out["PB"] = {"signal": {"per_model": pb1, "verdict": combine(pb1)}, "state_reading": {"per_model": pb2, "verdict": combine(pb2)}}
 
     # PC: in every model, noise-fit probe sensitivity >= 0.65 and not STATE-READING
@@ -91,14 +94,14 @@ def score():
         s3[m] = v["verdict"] == "BLIND" or lo <= v["mda"] <= hi
     out["S3"] = {"verdict": combine(s3)}
     w = C.get("within_model", {})
-    s4 = {m: w[m]["softmax - IK"]["verdict"] == ">" for m in M if m in w}
+    s4 = {m: w[m]["softmax - IK"]["verdict"] == ">" for m in M if partial is False or m in w}
     out["S4"] = {"verdict": combine(s4)}
     s5a = {m: R(m, "probe_rank@R")["mda_cc_fit_layers"]["verdict"] == "SIGNAL" for m in M}
     s5b = {m: R(m, "probe_rank@R")["mda_cc_heldout_layer"]["verdict"] == "SIGNAL" for m in M}
-    s5c = {m: w[m]["probe_rank@R - IK"]["verdict"] == ">" for m in M if m in w}
+    s5c = {m: w[m]["probe_rank@R - IK"]["verdict"] == ">" for m in M if partial is False or m in w}
     out["S5"] = {"fit_layers": combine(s5a), "heldout": combine(s5b), "beats_IK": combine(s5c)}
     s6a = R("qwen7b-instruct", "V_text")["mda_cc"]["mda"] >= 0.70 if "qwen7b-instruct" in M else None
-    s6b = {m: w[m]["V_cons - V_text"]["verdict"] != ">" for m in M if m in w}
+    s6b = {m: w[m]["V_cons - V_text"]["verdict"] != ">" for m in M if partial is False or m in w}
     out["S6"] = {"V_text_7b_instruct_ge_0.70": s6a, "no_V_cons_over_V_text": combine(s6b)}
 
     # checks
@@ -113,4 +116,5 @@ def score():
 
 
 if __name__ == "__main__":
-    score()
+    import sys
+    score(partial="--partial" in sys.argv)
