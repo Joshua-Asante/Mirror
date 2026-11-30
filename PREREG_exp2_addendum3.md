@@ -85,3 +85,21 @@ verdicts are reported as numerically fragile, and the fp32 verdicts are reported
 | **Total** | | **about $4–6** |
 
 The ceiling for this addendum is $10. Spend before it: $4.60.
+
+## Amendment (2026-11-30, before any OLMo-2 TEST data): OLMo-2 runs on an L40S
+
+The first OLMo-2-7B-Instruct attempt ran out of memory on the L4 during calibration, before
+any FIT or TEST pass. OLMo-2-7B uses full multi-head attention (32 key-value heads, against 4 in
+Qwen2.5-7B), so the per-row KV cache that the tree runner repeats for every noise row is about 8×
+larger: roughly 10–12 GB for 43–50 rows of about 440 tokens, on top of 14.6 GB of weights.
+
+Both OLMo-2 runs therefore move to an L40S (48 GB). Nothing else changes: same code, batch
+composition, rows, items and noise draws. Splitting rows into sub-batches was rejected, because
+the blind-control and identity checks compare rows within one batch.
+
+Seen at this point: the cross-model observer results for the four Qwen pairs (section 1) and
+the out-of-memory traceback. No OLMo-2 result has been produced.
+
+Revised budget for this addendum: the observer (under $0.10), failed L4 attempts (about $0.30),
+two L40S OLMo runs (about $1–2 each), and Qwen-7B fp32 on L40S ($2–3). Total about $5–8, under
+the $10 ceiling.
