@@ -23,7 +23,7 @@ plt.rcParams.update({
 
 
 def load(p):
-    with open(p) as f:
+    with open(p, encoding="utf-8") as f:
         return json.load(f)
 
 

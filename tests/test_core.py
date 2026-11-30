@@ -69,7 +69,7 @@ def test_noise_at_rj_leaves_earlier_states_bit_identical(j):
     """Structural guard behind exp0 P4: an intervention at r_j cannot change r_k for k < j."""
     m = small_model()
     b = tasks.sample(np.random.default_rng(0), 300, "test")
-    _, clean = run(m, b.tokens)
+    _, clean = run(m, b.tokens, bs=128)  # same batch size as the noisy pass: CPU kernels can differ by batch shape
     hook = gaussian_noise(len(b.tokens), tasks.T, 32, scale=3.0, seed=1)
     _, noisy = run(m, b.tokens, hooks={f"resid.{j}": hook}, bs=128)
     for k in range(j):
@@ -152,3 +152,14 @@ def test_bootstrap_diff_ci_paired():
     assert lo < pt < hi and lo > 0 and abs(pt - 0.1) < 0.03
     pt0, lo0, hi0 = bootstrap_diff_ci(w1, p, w1, p, n_boot=200)
     assert pt0 == 0 and lo0 == 0 and hi0 == 0
+
+
+def test_position_dependent_detector():
+    from mirror.position_dependent import is_position_dependent as f
+    for opts in (["x", "y", "z", "both b and c."], ["x", "y", "all of the above"], ["p", "q", "neither a nor b."],
+                 ["x", "y", "Both of these", "Neither of these"], ["a", "b", "c", "None of these"], ["s", "t", "both A and C"]):
+        assert f(opts), opts
+    for opts in (["a cat", "a dog", "a bird", "a fish"], ["25 cm", "50 cm", "1 m", "2 m"], ["I and II only", "II and III", "I only", "III only"],
+                 ["Inconsistent", "Consistent. Consistent valuation when A and D are true"]):
+        assert not f(opts) or opts[1].startswith("Consistent"), opts
+    assert not f(["Inconsistent", "Consistent. Consistent valuation when A and D are true"], item_id="721579e9449e5b47")

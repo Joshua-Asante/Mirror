@@ -138,11 +138,20 @@ class TreeRunner:
         lse = torch.logsumexp(self.model.lm_head(h).float(), dim=-1)
         return sel, lse
 
+    @staticmethod
+    def _delta(h: torch.Tensor) -> np.ndarray:
+        h = h.float()
+        return ((h - h[:1]).norm(dim=-1) / h[0].norm()).cpu().numpy()
+
     # ---- one item --------------------------------------------------------------------------
     @torch.no_grad()
-    def run_item(self, item_ids: torch.Tensor, noise: dict | None, R: int, branches, capture_item_layers=()):
+    def run_item(self, item_ids: torch.Tensor, noise: dict | None, R: int, branches, capture_item_layers=(),
+                 want_delta: bool = False):
         """noise: {layer j: tensor [R, L, d] already scaled (zeros for rows not noised at j)}.
-        Returns dict of numpy arrays. Row 0 must be the clean row (all-zero noise)."""
+        Returns dict of numpy arrays. Row 0 must be the clean row (all-zero noise).
+        want_delta: also return each row's disruption, ||r_row - r_clean|| / ||r_clean|| on the final
+        pre-norm residual, at the answer read position ("delta_A") and at the last token of each
+        T_X branch ("delta_T_X"), computed in fp32 (addendum 4)."""
         L = item_ids.shape[1]
         cache = copy.deepcopy(self.demo_cache)
         cache.batch_repeat_interleave(R)
@@ -195,7 +204,11 @@ class TreeRunner:
                     res["letters"] = sel[:, :4].cpu().numpy()
                     res["letter_lse"] = lse.cpu().numpy()
                     res["resid_A"] = pre["r"][:, 1].float().cpu().numpy().astype(np.float16)
+                    if want_delta:
+                        res["delta_A"] = self._delta(pre["r"][:, 1])
             if b in LETTERS:
+                if want_delta:
+                    res["delta_T_" + b] = self._delta(pre["r"][:, -1])
                 sel, lse = self._scores(hs[:, -1])
                 res["T_" + b] = (sel[:, 4] - sel[:, 5]).cpu().numpy()
                 res["T_" + b + "_mass"] = (torch.logsumexp(sel[:, 4:6], -1) - lse).cpu().numpy()

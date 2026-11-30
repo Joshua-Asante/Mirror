@@ -46,9 +46,17 @@ def paired_auroc_diff(s1, s2, y, n_boot=2000, seed=0):
     return float(np.quantile(d, 0.025)), float(np.quantile(d, 0.975)), float(np.quantile(d, 0.05)), float(np.quantile(d, 0.95))
 
 
-def cross_observer(target_dir: str, feature_dir: str, C: float = 0.1) -> dict:
+def _drop(part, excluded):
+    ids, X, y = part
+    keep = ~np.isin(ids, list(excluded))
+    return ids[keep], X[keep], y[keep]
+
+
+def cross_observer(target_dir: str, feature_dir: str, C: float = 0.1, excluded: set | None = None) -> dict:
     (tf_ids, tf_X, tf_y), (tt_ids, tt_X, tt_y) = _clean(target_dir)
     (ff_ids, ff_X, _), (ft_ids, ft_X, _) = _clean(feature_dir)
+    if excluded:
+        tf_ids, tf_X, tf_y = _drop((tf_ids, tf_X, tf_y), excluded); tt_ids, tt_X, tt_y = _drop((tt_ids, tt_X, tt_y), excluded)
     a, b = _align(tf_ids, ff_ids)
     obs = _probe(ff_X[b], tf_y[a], C)
     own = _probe(tf_X, tf_y, C)
