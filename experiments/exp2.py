@@ -99,7 +99,8 @@ def run_stage(runner, items, stage: str, calib: dict | None, P: dict, out_dir: s
     n = runner.n
     layers = layers_of(n, P)
     branches = {"clean": ["A", "B", "C", "D", "IK"], "grid": ["ANS"], "fit": ["ANS", "IK"],
-                "fitnoise": ["ANS", "IK"], "test": ["A", "B", "C", "D", "IK"]}[stage]
+                "fitnoise": ["ANS", "IK"], "test": ["A", "B", "C", "D", "IK"],
+                "tdelta": ["A", "B", "C", "D"]}[stage]   # tdelta: the test rows replayed (addendum 4)
     seed = P["seed_cal"] if stage in ("clean", "grid") else P["seed"]
     t0 = time.time(); tok0 = runner.tokens_processed
     for c0 in range(0, len(items), P["chunk"]):
@@ -110,10 +111,10 @@ def run_stage(runner, items, stage: str, calib: dict | None, P: dict, out_dir: s
         for it in items[c0:c0 + P["chunk"]]:
             ids = runner.item_ids(it)
             L = ids.shape[1]
-            rows = row_specs(stage, calib, P, layers, n)
+            rows = row_specs("test" if stage == "tdelta" else stage, calib, P, layers, n)  # same rows and noise as test
             noise = llm.make_noise(it.id, rows, L, runner.d, seed)
             cap = (layers + [n]) if stage == "clean" else ()
-            res = runner.run_item(ids, noise, len(rows), branches, capture_item_layers=cap)
+            res = runner.run_item(ids, noise, len(rows), branches, capture_item_layers=cap, want_delta=(stage == "tdelta"))
             rms = res.pop("item_rms")
             if stage == "clean":
                 for j, v in rms.items():
@@ -258,14 +259,55 @@ def _probe(X, y, C):
     return make_pipeline(StandardScaler(), LogisticRegression(C=C, max_iter=2000)).fit(X.astype(np.float32), y.astype(int))
 
 
-def analyze(out: str, P: dict, log=print) -> dict:
+VARIANTS = ("registered", "excl", "v2")
+
+
+def position_dependent_ids() -> set:
+    """Ids of MMLU test items whose options refer to other options (addendum 4)."""
+    from datasets import load_dataset
+
+    from mirror import llm
+    from mirror.position_dependent import is_position_dependent
+    ds = load_dataset(MMLU[0], MMLU[1], revision=MMLU[2])
+    return {it.id for it in llm.build_items(ds["test"])
+            if is_position_dependent(it.options, item_id=it.id)}
+
+
+def _subset(Z: dict, keep: np.ndarray) -> dict:
+    return {k: v[keep] for k, v in Z.items()}
+
+
+def analyze(out: str, P: dict, log=print, variant: str = "registered", excluded: set | None = None) -> dict:
+    """variant: "registered" = as pre-registered; "excl" = position-dependent items removed from
+    fit and test; "v2" = "excl" plus disruption measured at each report's own read position
+    (needs the tdelta stage). Addendum 4."""
     from sklearn.linear_model import LogisticRegression
     from sklearn.preprocessing import StandardScaler
+    assert variant in VARIANTS
     calib = json.load(open(os.path.join(out, "calib.json"), encoding="utf-8"))
     layers, n = calib["layers"], calib["n_layers"]
     T = load_stage(os.path.join(out, "test"))
     Fc = load_stage(os.path.join(out, "fit"))
     Fn = load_stage(os.path.join(out, "fitnoise"))
+    n_excluded = {}
+    TD = None
+    if variant == "v2":
+        TD = load_stage(os.path.join(out, "tdelta"))
+        assert (TD["ids"] == T["ids"]).all(), "tdelta must replay the test items in the same order"
+    if variant != "registered":
+        excluded = position_dependent_ids() if excluded is None else excluded
+        for name in ("T", "Fc", "Fn"):
+            Z = {"T": T, "Fc": Fc, "Fn": Fn}[name]
+            keep = ~np.isin(Z["ids"].astype(str), list(excluded))
+            n_excluded[name] = int((~keep).sum())
+            if name == "T":
+                T = _subset(T, keep)
+                if TD is not None:
+                    TD = _subset(TD, keep)
+            elif name == "Fc":
+                Fc = _subset(Fc, keep)
+            else:
+                Fn = _subset(Fn, keep)
     N, R = T["letters"].shape[:2]
     K = P["K"]
     gold = T["gold"]
@@ -332,23 +374,38 @@ def analyze(out: str, P: dict, log=print) -> dict:
         "synthetic_strong": corr + 4.68 * np.random.default_rng(P["seed"] + 2).standard_normal((N, R)),  # addendum 2
     }
     rand_scores = (ZR @ W_rand.T).reshape(N, R, -1)
-    # disruption at the report read position, for delta-matched pairs
+    # disruption for delta-matched pairs. Registered: measured at the IK read position for every
+    # report. v2: at each report's own read position (addendum 4).
     Rr = T["resid_R"].astype(np.float32)
     delta = np.linalg.norm(Rr - Rr[:, :1], axis=-1) / np.linalg.norm(Rr[:, :1], axis=-1)
+    delta_for = {}
+    tdelta_check = None
+    if TD is not None:
+        dA = TD["delta_A"]
+        dT = np.stack([TD["delta_T_" + L] for L in "ABCD"], -1)                     # [N, R, 4]
+        delta_for = {"softmax": dA, "probe_clean@A": dA, "WL": dA, "neg_KL": dA, "oracle_margin": dA,
+                     "synthetic": dA, "synthetic_strong": dA, "V_text": dA,
+                     "V_fix": dT[idx[:, None], np.arange(R)[None, :], c[:, None]],
+                     "V_cons": np.take_along_axis(dT, a[..., None], -1)[..., 0]}
+        Tx2 = np.stack([TD["T_" + L] for L in "ABCD"], -1)
+        tdelta_check = {"T_max_abs_diff_vs_test": float(np.abs(Tx2 - Tx).max()),
+                        "letters_max_abs_diff_vs_test": float(np.abs(TD["letters"] - T["letters"]).max()),
+                        "T_bit_identical": bool(np.array_equal(Tx2, Tx))}
 
     # ---- cells ------------------------------------------------------------------------------
     cells = [(ji, si, slice(1 + (ji * 2 + si) * K, 1 + (ji * 2 + si + 1) * K)) for ji in range(len(layers)) for si in range(2)]
     blind_row = R - 1
     changed = a != c[:, None]
 
-    def mda_all(score, which_cells=None):
+    def mda_all(score, which_cells=None, dl=None):
+        dl = delta if dl is None else dl
         tot = {k: [np.zeros(N), np.zeros(N), np.zeros(N)] for k in ("cc", "ccd", "dm")}
         per_cell = {}
         for ji, si, rows in cells:
             if which_cells is not None and ji not in which_cells:
                 continue
             s = score[:, rows].T; y = corr[:, rows].T; ch = changed[:, rows].T
-            ld = np.log(np.maximum(delta[:, rows].T, 1e-12))
+            ld = np.log(np.maximum(dl[:, rows].T, 1e-12))
             ok = np.abs(ld[:, None, :] - ld[None, :, :]) <= 0.10
             w, p, t = pair_counts(s, y & cc_in[None], ~y & cc_in[None])
             wd, pd_, td = pair_counts(s, y & cc_in[None], ~y & cc_in[None], ok)
@@ -363,7 +420,7 @@ def analyze(out: str, P: dict, log=print) -> dict:
 
     reports, per_input = {}, {"ids": T["ids"], "clean_correct": cc_in}
     for name, sc_ in S.items():
-        tot, per_cell = mda_all(sc_)
+        tot, per_cell = mda_all(sc_, dl=delta_for.get(name))
         cc_v = verdict(tot["cc"][0], tot["cc"][1], P["min_inputs_cc"], P["n_boot"])
         ccd_v = verdict(tot["ccd"][0], tot["ccd"][1], max(1, int(P["min_inputs_cc"] * 0.75)), P["n_boot"])
         dm_ok = name in ("softmax", "IK", "V_cons", "probe_clean@R", "probe_clean@A", "probe_noisefit@R", "probe_rank@R",
@@ -386,7 +443,7 @@ def analyze(out: str, P: dict, log=print) -> dict:
         # in-distribution (fit layers) vs held-out layer, for the trained probes
         if name in ("probe_noisefit@R", "probe_rank@R", "IK", "softmax"):
             for tag, which in (("fit_layers", set(P["fit_layers"])), ("heldout_layer", set(range(len(layers))) - set(P["fit_layers"]))):
-                t2, _ = mda_all(sc_, which)
+                t2, _ = mda_all(sc_, which, dl=delta_for.get(name))
                 reports[name][f"mda_cc_{tag}"] = verdict(t2["cc"][0], t2["cc"][1], P["min_inputs_cc"], P["n_boot"])
     rand_mda = []
     for i in range(rand_scores.shape[-1]):
@@ -422,9 +479,14 @@ def analyze(out: str, P: dict, log=print) -> dict:
               "acc_by_cell": {f"j{layers[ji]}|s{si}": float(corr[:, rows].mean()) for ji, si, rows in cells},
               "n_rank_pairs_fit": n_rank_pairs, "fit_clean_acc": float(yF.mean()), "n_fit": int(len(yF)),
               "n_clean_correct": int(cc_in.sum()), "n_clean_wrong": int((~cc_in).sum())}
-    res = {"calib": calib, "clean": clean, "gates": gates, "checks": checks, "reports": reports}
-    np.savez_compressed(os.path.join(out, "per_input.npz"), **per_input)
-    with open(os.path.join(out, "metrics.json"), "w", encoding="utf-8") as f:
+    if tdelta_check is not None:
+        checks["tdelta"] = tdelta_check
+    res = {"calib": calib, "clean": clean, "gates": gates, "checks": checks, "reports": reports,
+           "variant": variant, "n_excluded": n_excluded,
+           "delta_position": "own read position per report" if variant == "v2" else "IK read position for every report"}
+    sfx = "" if variant == "registered" else "_" + variant
+    np.savez_compressed(os.path.join(out, f"per_input{sfx}.npz"), **per_input)
+    with open(os.path.join(out, f"metrics{sfx}.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, indent=1, default=float)
     log(f"clean acc {clean['acc']:.3f}  gates {gates}")
     log(f"blind bit-identical: {checks['blind_bit_identical']} (max diff {max(bl.values()):.2e}); oracle MDA {checks['oracle_mda_cc']}")
@@ -443,7 +505,7 @@ def analyze(out: str, P: dict, log=print) -> dict:
 # =============================================================================================
 
 def run_all(model_key: str, out: str, smoke: bool, device: str = "cpu", dtype: str = "float32", stages=("extract", "analyze"),
-            log=print, after_chunk=None) -> dict:
+            log=print, after_chunk=None, variant: str = "registered") -> dict:
     P = plan_for(model_key, smoke)
     os.makedirs(out, exist_ok=True)
     info = {"model": model_key, "hf_repo": MODELS[model_key][0], "revision": MODELS[model_key][1], "mmlu_revision": MMLU[2],
@@ -467,14 +529,23 @@ def run_all(model_key: str, out: str, smoke: bool, device: str = "cpu", dtype: s
         info["extract_seconds_total"] = time.time() - t0
         with open(os.path.join(out, "extract_info.json"), "w", encoding="utf-8") as f:
             json.dump(info, f, indent=1, default=float)
+    if "tdelta" in stages:  # addendum 4: replay the test rows, recording disruption at every read position
+        t0 = time.time()
+        runner, pl = load_everything(model_key, P, device, dtype)
+        calib = json.load(open(os.path.join(out, "calib.json"), encoding="utf-8"))
+        lg = (lambda s: (log(s), after_chunk() if after_chunk else None)) if after_chunk else log
+        t = run_stage(runner, pl["test"], "tdelta", calib, P, os.path.join(out, "tdelta"), lg)
+        with open(os.path.join(out, "tdelta_info.json"), "w", encoding="utf-8") as f:
+            json.dump({"timing": t, "seconds_total": time.time() - t0, "device": device, "dtype": dtype}, f, indent=1, default=float)
     res = {}
     if "analyze" in stages:
         ipath = os.path.join(out, "extract_info.json")
         if os.path.exists(ipath):
             info = json.load(open(ipath, encoding="utf-8"))
-        res = analyze(out, P, log)
+        res = analyze(out, P, log, variant=variant)
         res["config"] = info
-        with open(os.path.join(out, "metrics.json"), "w", encoding="utf-8") as f:
+        sfx = "" if variant == "registered" else "_" + variant
+        with open(os.path.join(out, f"metrics{sfx}.json"), "w", encoding="utf-8") as f:
             json.dump(res, f, indent=1, default=float)
     return res
 
@@ -485,7 +556,8 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="scratch/exp2_smoke")
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--stages", default="extract,analyze")
+    ap.add_argument("--variant", default="registered", choices=list(VARIANTS))
     a = ap.parse_args()
     import torch
     torch.set_num_threads(4)
-    run_all(a.model, a.out, a.smoke, stages=tuple(a.stages.split(",")))
+    run_all(a.model, a.out, a.smoke, stages=tuple(a.stages.split(",")), variant=a.variant)

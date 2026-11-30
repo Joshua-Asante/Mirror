@@ -151,3 +151,15 @@ def test_tree_runner_on_olmo2_architecture_and_tokenizer():
     assert np.allclose(let, res["letters"][1], atol=1e-4) and abs(v - res["T_B"][1]) < 1e-4
     _, registered = blind_vs_duplicate(r, ids, ["A", "B", "C", "D", "IK"], ("letters", "IK", "T_C"))
     print("registered blind check (blind row == row 0, exact):", registered)
+
+
+def test_want_delta_is_zero_for_clean_and_blind_rows(runner):
+    ids = runner.item_ids(ITEM); L = ids.shape[1]
+    rows = [None, (2, 1.0, 0, "t"), (runner.n, 3.0, 0, "blind")]
+    noise = llm.make_noise(ITEM.id, rows, L, runner.d, 1)
+    plain = runner.run_item(ids, noise, 3, ["A", "B", "C", "D"])
+    res = runner.run_item(ids, noise, 3, ["A", "B", "C", "D"], want_delta=True)
+    for k in ("letters", "T_A", "T_D"):
+        assert np.array_equal(plain[k], res[k]), k   # recording disruption does not change the scores
+    for k in ("delta_A", "delta_T_A", "delta_T_C"):
+        assert res[k][0] == 0.0 and res[k][2] == 0.0 and res[k][1] > 0, k

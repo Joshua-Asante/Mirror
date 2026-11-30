@@ -17,12 +17,14 @@ def _load(name):
     return read_json(p) if os.path.exists(p) else None
 
 
-def main():
-    out = {}
-    C = _load("comparisons.json") or {}
+def main(corrected: bool = False):
+    """corrected (addendum 4): position-dependent items excluded; v2 disruption for OLMo."""
+    out = {"corrected": corrected}
+    C = _load("comparisons_v2.json" if corrected else "comparisons.json") or {}
 
     # X: cross-model observer
-    for key, fname in (("X1", "cross_observer_qwen.json"), ("X2", "cross_observer_olmo.json")):
+    sx = "_excl" if corrected else ""
+    for key, fname in (("X1", f"cross_observer_qwen{sx}.json"), ("X2", f"cross_observer_olmo{sx}.json")):
         d = _load(fname)
         if d is None:
             out[key] = {"verdict": "NOT RUN"}
@@ -33,7 +35,8 @@ def main():
                     "verdict": combine(pm)}
 
     # O: OLMo-2 replication
-    I, B = _load("olmo2-7b-instruct/metrics.json"), _load("olmo2-7b-base/metrics.json")
+    mv = "metrics_v2.json" if corrected else "metrics.json"
+    I, B = _load(f"olmo2-7b-instruct/{mv}"), _load(f"olmo2-7b-base/{mv}")
     w = C.get("within_model", {})
     if I is None or B is None:
         out["O"] = {"verdict": "NOT RUN"}
@@ -62,8 +65,9 @@ def main():
         out["O"] = o
 
     # F: Qwen-7B-Instruct fp32
-    F = _load("qwen7b-instruct_fp32/metrics.json")
-    Q = _load("qwen7b-instruct/metrics.json")
+    me = "metrics_excl.json" if corrected else "metrics.json"   # fp32 has no tdelta replay; compare like with like
+    F = _load(f"qwen7b-instruct_fp32/{me}")
+    Q = _load(f"qwen7b-instruct/{me}")
     if F is None:
         out["F"] = {"verdict": "NOT RUN"}
     else:
@@ -75,9 +79,10 @@ def main():
         out["F"] = {"F0": "CONFIRMED" if f0 else "FAILED", "equivalence": eq, "F1_approx": f1a, "F1_same_class": f1b,
                     "bf16_minus_fp32": d,
                     "classes": {r: {"bf16": Q["reports"][r]["class"], "fp32": F["reports"][r]["class"]} for r in ("IK", "V_fix")}}
-    write_json(os.path.join(ROOT, "scorecard_addendum3.json"), out)
+    write_json(os.path.join(ROOT, "scorecard_addendum3_v2.json" if corrected else "scorecard_addendum3.json"), out)
     print(json.dumps(out, indent=1, ensure_ascii=False, default=str))
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(corrected="--corrected" in sys.argv)
