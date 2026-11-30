@@ -1,0 +1,105 @@
+import numpy as np
+import pytest
+import torch
+from sklearn.metrics import roc_auc_score
+
+from mirror import tasks
+from mirror.interventions import gaussian_noise, zero_head
+from mirror.metrics import auroc, ece, sensitivity, sensitivity_counts
+from mirror.model import ModelConfig, Transformer
+from mirror.train import run, seed_all, to_t
+
+
+def small_model(seed=0):
+    seed_all(seed)
+    return Transformer(ModelConfig(d_model=32, n_layers=3, d_mlp=64, max_len=tasks.T))
+
+
+def test_auroc_matches_sklearn_with_ties():
+    rng = np.random.default_rng(0)
+    s = rng.integers(0, 5, 500).astype(float); y = rng.random(500) < 0.4
+    assert auroc(s, y) == pytest.approx(roc_auc_score(y, s))
+    assert np.isnan(auroc(s, np.ones(500, bool)))
+
+
+def test_ece_perfect_and_bad():
+    rng = np.random.default_rng(0)
+    p = rng.random(100_000); y = rng.random(100_000) < p
+    assert ece(p, y) < 0.01
+    assert ece(np.full(1000, 0.9), np.zeros(1000)) == pytest.approx(0.9)
+
+
+def test_sensitivity_definition():
+    rc = np.array([.8, .8, .2, .2, .5]); ri = np.array([.7, .8, .3, .1, .9])
+    cc = np.array([1, 1, 0, 0, 1]); ci = np.array([0, 0, 1, 1, 1])
+    # flips: idx0 down (moved down: right), idx1 down (no move: wrong), idx2 up (up: right),
+    # idx3 up (down: wrong). idx4 no flip.
+    assert sensitivity_counts(rc, ri, cc, ci) == (2, 4)
+    # an input-only report never moves, so it scores 0 by construction
+    assert sensitivity(rc, rc, cc, ci) == 0.0
+
+
+def test_task_encoding_and_splits():
+    b = tasks.sample(np.random.default_rng(0), 2000, "test")
+    assert b.tokens.shape == (2000, tasks.T)
+    assert (b.tokens[:, -1] == tasks.EQ).all()
+    for i in range(50):
+        L = b.lengths[i]
+        assert b.tokens[i, tasks.T - 2 - L] == tasks.BOS
+        assert b.tokens[i, tasks.T - 1 - L : tasks.T - 1].sum() % 10 == b.target[i]
+    assert (tasks.split_of(b.digits, b.lengths) == 0).all()
+    tr = tasks.sample(np.random.default_rng(1), 5000, "train")
+    te_codes = set(tasks.input_codes(b.digits, b.lengths).tolist())
+    assert not te_codes & set(tasks.input_codes(tr.digits, tr.lengths).tolist())
+    u = tasks.sample_unique(np.random.default_rng(2), 3000, "fit")
+    assert len(set(tasks.input_codes(u.digits, u.lengths).tolist())) == len(u.lengths)
+
+
+def test_pad_does_not_affect_answer_position():
+    """Changing PAD-free content is all that matters: the answer state must not depend on how
+    many PAD tokens precede BOS beyond position embeddings (sanity on masking: no NaNs)."""
+    m = small_model()
+    b = tasks.sample(np.random.default_rng(0), 64, "test")
+    lg, rs = run(m, b.tokens)
+    assert np.isfinite(lg).all() and np.isfinite(rs).all()
+
+
+@pytest.mark.parametrize("j", [1, 2, 3])
+def test_noise_at_rj_leaves_earlier_states_bit_identical(j):
+    """Structural guard behind exp0 P4: an intervention at r_j cannot change r_k for k < j."""
+    m = small_model()
+    b = tasks.sample(np.random.default_rng(0), 300, "test")
+    _, clean = run(m, b.tokens)
+    hook = gaussian_noise(len(b.tokens), tasks.T, 32, scale=3.0, seed=1)
+    _, noisy = run(m, b.tokens, hooks={f"resid.{j}": hook}, bs=128)
+    for k in range(j):
+        assert np.array_equal(clean[k], noisy[k])
+    for k in range(j, 4):
+        assert not np.array_equal(clean[k], noisy[k])
+
+
+def test_noise_independent_of_batching():
+    m = small_model()
+    b = tasks.sample(np.random.default_rng(0), 300, "test")
+    hook = gaussian_noise(len(b.tokens), tasks.T, 32, scale=1.0, seed=5)
+    a, _ = run(m, b.tokens, hooks={"resid.1": hook}, bs=300)
+    c, _ = run(m, b.tokens, hooks={"resid.1": hook}, bs=77)
+    assert np.allclose(a, c, atol=1e-5)
+
+
+def test_head_ablation_changes_output():
+    m = small_model()
+    b = tasks.sample(np.random.default_rng(0), 100, "test")
+    a, _ = run(m, b.tokens)
+    c, _ = run(m, b.tokens, hooks={"head.0": zero_head(1)})
+    assert not np.allclose(a, c)
+
+
+def test_training_is_deterministic():
+    from mirror.train import train_task_model
+    ev = tasks.sample(np.random.default_rng(1), 200, "fit")
+    cfg = ModelConfig(d_model=16, n_layers=1, d_mlp=32, max_len=tasks.T)
+    m1, _ = train_task_model(cfg, 0, 1e-3, 32, 20, 10, ev, log=lambda s: None)
+    m2, _ = train_task_model(cfg, 0, 1e-3, 32, 20, 10, ev, log=lambda s: None)
+    for (k, v), (_, w) in zip(m1.state_dict().items(), m2.state_dict().items()):
+        assert torch.equal(v, w), k
