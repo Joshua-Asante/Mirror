@@ -15,9 +15,12 @@ tell the draws that broke the answer from those that did not. 0.5 means it canno
 
 ![Matched-draw AUROC by report and model](figures/mda_by_report.png)
 
-- **The answer-blind self-report is blind.** "Can you answer this question correctly?" scores
-  0.50–0.51 in all four models, an equivalence-tested BLIND verdict, even at 7B where it does
-  predict correctness on clean questions (AUROC 0.58–0.62).
+- **The answer-blind self-report is blind, or close to it.** "Can you answer this question
+  correctly?" scores 0.50–0.51 in all four Qwen models, an equivalence-tested BLIND verdict, even
+  at 7B where it does predict correctness on clean questions (AUROC 0.58–0.62). In the follow-up
+  on OLMo-2-7B it scores 0.53: just above chance, but below the bar for a signal and not
+  surviving disruption matching (see Follow-ups). For Qwen-7B-Instruct, BLIND sits on the
+  boundary: in fp32 the same 0.515 is INDETERMINATE.
 - **Checking a written answer tracks the perturbed state.** "Is the answer above correct?", with
   the written letter held at the clean answer so the text is identical across draws, scores
   0.57 at 1.5B and 0.62–0.63 at 7B. It stays above chance on disruption-matched pairs, so it is
@@ -109,6 +112,65 @@ Both readings are shown here; the scorecard does not depend on the 1.5B `IK` ver
    calibration. It did change softmax calibration, which was not a registered quantity: ECE 0.07
    (Base) vs 0.23 (Instruct) at 7B, 0.08 vs 0.18 at 1.5B.
 
+## Follow-ups (exploratory, [addendum 3](../../PREREG_exp2_addendum3.md))
+
+Prompted by an outside review of the results above; pre-registered after them and before these
+runs. They do not change the registered verdicts. Scored by `experiments/exp2_followup.py` into
+`scorecard_addendum3.json`.
+
+| | Prediction (credence) | Result | Verdict |
+|---|---|---|---|
+| X1 | Own probe beats a cross-model input-only observer by ≤ 0.10, every Qwen pair (60%) | 0.083, 0.060, −0.027, −0.057 | **CONFIRMED** |
+| X2 | Same for OLMo targets with Qwen-7B features (55%) | 0.023, −0.016 | **CONFIRMED** |
+| O1 | OLMo-Instruct `IK` not STATE-READING (65%); BLIND (50%) | INDETERMINATE, 0.530 [0.508, 0.552] | holds in the one testable model; **FAILED** |
+| O2 | OLMo-Instruct `V_fix` SIGNAL (65%); STATE-READING (50%) | 0.585, delta-matched 0.556 | holds in the one testable model, both clauses |
+| O3 | `V_cons` < `V_text`, paired, both OLMo models (70%) | −0.060 and −0.051 | **CONFIRMED** |
+| O4 | OLMo Instruct ≈ Base on `IK` and `V_fix` (35%) | `IK` +0.003 (≈); `V_fix` **+0.035**, 90% [0.013, 0.055] (Instruct higher) | **MIXED** |
+| O5 | `softmax` SIGNAL in both OLMo models (75%) | 0.666, 0.668 | **CONFIRMED** |
+| F0 | Qwen-7B-Instruct fp32: cached path within 1e-3; blind control bit-identical | 8.0e-5; bit-identical | **CONFIRMED** |
+| F1 | bf16 − fp32 ≈ for `IK`, `V_fix`, `softmax` (80%); same classes for `IK`, `V_fix` (85%) | differences −0.002, −0.001, +0.000; `IK` BLIND → INDETERMINATE | **CONFIRMED**; **MIXED** |
+
+What they add:
+
+1. **S1's failure was the weak baseline.** When the input-only observer is another model's
+   internal state, the target's own probe is at most 0.083 ahead, and in three of six pairs it
+   is behind. The 7B model's features predict 1.5B-Base's correctness better than 1.5B-Base's
+   own (gap −0.057, 95% interval [−0.101, −0.013]). Internal states here carry little about
+   correctness beyond what any capable reader of the question can see. This agrees with
+   Ashuach et al. (arXiv:2604.12373) in `RELATED_WORK.md`. Two caveats: in both 7B-target pairs
+   the upper end of the interval exceeds 0.10, and these probes are linear.
+2. **The fixed-letter check and softmax replicate in a second family.** In OLMo-2-7B, `V_fix`
+   is STATE-READING in both models and softmax is SIGNAL (0.67). The self-check is again worse
+   than a clean judge of the same letter. One difference: in OLMo, the model's check of its own
+   letter (`V_cons`, 0.61–0.63) beats the fixed-letter check, unlike Qwen.
+3. **The answer-blind report is weakly above chance in OLMo** (0.527–0.530, both 95% intervals
+   above 0.5) but below the 0.53 bar, and not above chance on disruption-matched pairs. In
+   OLMo-Instruct its MDA_DM is 0.563, SIGNAL: on inputs the model got wrong, it can tell a draw
+   that moved the answer to the key from one that moved it elsewhere. That is the only verbal
+   report in this study that passes the DM test, in one model, unregistered. It needs
+   replication before it means anything.
+4. **Post-training changed one thing in OLMo.** OLMo-Instruct's `V_fix` is 0.035 above Base's
+   (90% interval [0.013, 0.055]), where Qwen showed no difference. It is a single exploratory
+   comparison.
+5. **The bf16 asterisk on Qwen-7B-Instruct is resolved for the numbers but not the verdict.**
+   fp32 matches bf16 within 0.002 on every primary report, so the 0.53 cached-path difference
+   did not affect any result. But `IK`'s BLIND verdict sits exactly on the decision boundary
+   (90% interval upper end 0.5297 in bf16, 0.5313 in fp32), so "BLIND" for that model should be
+   read as "about 0.51, at the edge of the equivalence margin".
+
+**Checks.** All blind controls are bit-identical and `synthetic_strong` reaches SIGNAL in all
+three runs. One breach: in OLMo-2-7B-Base, one of 16 checked rows gave a different letter
+between the cached and full bf16 computations. The maximum difference is 0.06; it is a near-tie
+flipped by rounding. Addendum 1's rule requires identical answers, so OLMo-Base's verdicts are
+provisional under a strict reading. No fp32 rerun was made for it.
+
+**Also.** At ¾ depth (layer 24) the calibration rule could not reach its target break rates in
+OLMo (2–5% even at 8× RMS), so as with Qwen's layer 21, results come from the first two layers.
+
+**Cost.** Modal metered $5.19 for addendum 3, including failed L4 attempts that ran out of
+memory: OLMo on L40S $0.87 and $1.03; Qwen-7B-Instruct fp32 on L40S $2.67. Running total for
+exp2: **$9.79**, covered by free credit.
+
 ## Caveats
 
 - **Layer 21 barely perturbs the answer.** The calibration rule could not reach the target break
@@ -120,6 +182,8 @@ Both readings are shown here; the scorecard does not depend on the 1.5B `IK` ver
   identity, but not memorised content.
 - **A simplified design.** Activation patching, report-only noise and the cross-model observer
   from the design panel were cut to keep the code testable (stated in the pre-registration).
+- **One model family for the registered runs.** The OLMo-2 follow-up above replicates the main
+  pattern in a second family, as exploratory work.
 - **Not separately checked:** the registered PD′ rule asked for a bootstrap interval on the ECE
   difference; the stored outputs don't support one, so the point estimate is used. At 0.005
   against a 0.03 threshold, the verdict would not change.
