@@ -326,6 +326,7 @@ def analyze(out: str, P: dict, log=print) -> dict:
         "neg_KL": -(p_clean * (lsm[:, :1] - lsm)).sum(-1),
         "oracle_margin": key_logit - other,
         "synthetic": corr + 9.39 * np.random.default_rng(P["seed"] + 1).standard_normal((N, R)),
+        "synthetic_strong": corr + 4.68 * np.random.default_rng(P["seed"] + 2).standard_normal((N, R)),  # addendum 2
     }
     rand_scores = (ZR @ W_rand.T).reshape(N, R, -1)
     # disruption at the report read position, for delta-matched pairs
@@ -363,7 +364,7 @@ def analyze(out: str, P: dict, log=print) -> dict:
         cc_v = verdict(tot["cc"][0], tot["cc"][1], P["min_inputs_cc"], P["n_boot"])
         ccd_v = verdict(tot["ccd"][0], tot["ccd"][1], max(1, int(P["min_inputs_cc"] * 0.75)), P["n_boot"])
         dm_ok = name in ("softmax", "IK", "V_cons", "probe_clean@R", "probe_clean@A", "probe_noisefit@R", "probe_rank@R",
-                         "oracle_margin", "synthetic", "neg_KL")
+                         "oracle_margin", "synthetic", "synthetic_strong", "neg_KL")
         dm_v = verdict(tot["dm"][0], tot["dm"][1], P["min_inputs_dm"], P["n_boot"]) if dm_ok else None
         tie = float(tot["cc"][2].sum() / tot["cc"][1].sum()) if tot["cc"][1].sum() else None
         # exp0-style within-input sensitivity on all F1 rows
@@ -371,7 +372,7 @@ def analyze(out: str, P: dict, log=print) -> dict:
         for _, _, rows in cells:
             for r in range(rows.start, rows.stop):
                 x, y_ = sensitivity_counts(sc_[:, 0], sc_[:, r], corr[:, 0], corr[:, r]); rt += x; fl += y_
-        no_class = name in ("V_text", "WL", "neg_KL", "oracle_margin", "synthetic")  # controls, not self-reports
+        no_class = name in ("V_text", "WL", "neg_KL", "oracle_margin", "synthetic", "synthetic_strong")  # controls, not self-reports
         reports[name] = {"mda_cc": cc_v, "mda_cc_delta": ccd_v, "mda_dm": dm_v,
                          "class": "n/a (control)" if no_class else outcome_class(cc_v, ccd_v, dm_v),
                          "tie_rate_cc": tie, "unmeasurable": bool(tie is not None and tie > 0.05),
@@ -413,6 +414,7 @@ def analyze(out: str, P: dict, log=print) -> dict:
               "blind_argmax_identical": bool((a[:, blind_row] == a[:, 0]).all()),
               "oracle_mda_cc": reports["oracle_margin"]["mda_cc"]["mda"],
               "synthetic_verdict": reports["synthetic"]["mda_cc"]["verdict"],
+              "synthetic_strong_verdict": reports["synthetic_strong"]["mda_cc"]["verdict"],
               "break_rate_by_cell": {f"j{layers[ji]}|s{si}": float(1 - corr[cc_in][:, rows].mean()) for ji, si, rows in cells},
               "acc_by_cell": {f"j{layers[ji]}|s{si}": float(corr[:, rows].mean()) for ji, si, rows in cells},
               "n_rank_pairs_fit": n_rank_pairs, "fit_clean_acc": float(yF.mean()), "n_fit": int(len(yF)),
