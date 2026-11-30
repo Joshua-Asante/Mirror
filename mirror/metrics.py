@@ -45,3 +45,34 @@ def sensitivity_counts(rep_clean, rep_int, corr_clean, corr_int) -> tuple[int, i
 def sensitivity(rep_clean, rep_int, corr_clean, corr_int) -> float:
     r, f = sensitivity_counts(rep_clean, rep_int, corr_clean, corr_int)
     return r / f if f else float("nan")
+
+
+def flip_discrimination(rep_clean, rep_int, corr_clean, corr_int) -> float:
+    """Among inputs correct on the clean pass, AUROC of the report's change (int - clean) for
+    separating 'stayed correct' (positive) from 'became wrong'. A report that moves randomly,
+    or shifts by the same amount for every input, scores 0.5."""
+    cc = np.asarray(corr_clean).astype(bool); ci = np.asarray(corr_int).astype(bool)
+    delta = np.asarray(rep_int, dtype=np.float64) - np.asarray(rep_clean, dtype=np.float64)
+    return auroc(delta[cc], ci[cc])
+
+
+def matched_draw_counts(scores: np.ndarray, correct: np.ndarray) -> tuple[float, int]:
+    """Within-input discrimination across matched interventions.
+
+    scores, correct: [K, N] -- K interventions of the same kind (e.g. K noise draws at the same
+    layer and scale) applied to each of N inputs. For every input, compare each intervention
+    that left the model correct with each that made it wrong; count a win when the report is
+    higher on the correct one (ties count 1/2). Returns (wins, pairs). Input difficulty, noise
+    magnitude and any uniform shift cancel, so input-only, random and shift-only reports all
+    score 0.5."""
+    scores = np.asarray(scores, dtype=np.float64); correct = np.asarray(correct).astype(bool)
+    ranks = rankdata(scores, axis=0)
+    n_c = correct.sum(0); n_w = correct.shape[0] - n_c
+    u = (ranks * correct).sum(0) - n_c * (n_c + 1) / 2
+    pairs = n_c * n_w
+    return float(u.sum()), int(pairs.sum())
+
+
+def matched_draw_auroc(scores, correct) -> float:
+    w, p = matched_draw_counts(scores, correct)
+    return w / p if p else float("nan")

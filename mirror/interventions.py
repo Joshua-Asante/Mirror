@@ -35,11 +35,14 @@ class BatchedHook:
         return self.make(i0, i1)
 
 
-def gaussian_noise(n: int, T: int, d: int, scale: float, seed: int) -> BatchedHook:
-    """Additive N(0, scale^2) noise at every position of a residual state. The noise for input i
-    is fixed by (seed, i), independent of batching."""
+def gaussian_noise(n: int, T: int, d: int, scale: float, seed: int, positions=None) -> BatchedHook:
+    """Additive N(0, scale^2) noise at every position (or only at `positions`) of a residual
+    state. The noise for input i is fixed by (seed, i), independent of batching."""
     g = torch.Generator().manual_seed(seed)
     noise = torch.randn(n, T, d, generator=g) * scale
+    if positions is not None:
+        m = torch.zeros(T); m[list(positions)] = 1.0
+        noise = noise * m[None, :, None]
 
     def make(i0, i1):
         e = noise[i0:i1]
@@ -59,9 +62,16 @@ def mean_replace(mean: torch.Tensor):
     return lambda x: mean.expand_as(x).clone()
 
 
-def patch_from(cache: torch.Tensor) -> BatchedHook:
-    """Replace an activation with a cached activation from another run (row-aligned)."""
+def patch_from(cache: torch.Tensor, position: int | None = None) -> BatchedHook:
+    """Replace an activation with a cached activation from another run (row-aligned). With
+    `position`, cache is [N, d] and only that sequence position is replaced."""
     def make(i0, i1):
         c = cache[i0:i1]
-        return lambda x: c.clone()
+        if position is None:
+            return lambda x: c.clone()
+
+        def f(x):
+            x = x.clone(); x[:, position] = c
+            return x
+        return f
     return BatchedHook(make)

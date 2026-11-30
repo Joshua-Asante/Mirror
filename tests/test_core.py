@@ -103,3 +103,31 @@ def test_training_is_deterministic():
     m2, _ = train_task_model(cfg, 0, 1e-3, 32, 20, 10, ev, log=lambda s: None)
     for (k, v), (_, w) in zip(m1.state_dict().items(), m2.state_dict().items()):
         assert torch.equal(v, w), k
+
+
+def test_flip_discrimination_controls_for_generic_shift():
+    from mirror.metrics import flip_discrimination
+    rng = np.random.default_rng(0)
+    n = 4000
+    cc = np.ones(n, bool); ci = rng.random(n) < 0.5
+    rc = rng.random(n)
+    # a report that drops by the same amount everywhere: sensitivity 1 but FD 0.5
+    assert sensitivity(rc, rc - 0.1, cc, ci) == 1.0
+    assert flip_discrimination(rc, rc - 0.1, cc, ci) == pytest.approx(0.5, abs=0.03)  # float jitter only
+    # a report that drops only where the model broke: FD 1
+    assert flip_discrimination(rc, rc - 0.3 * ~ci, cc, ci) == pytest.approx(1.0)
+
+
+def test_matched_draw_auroc():
+    from mirror.metrics import matched_draw_auroc
+    rng = np.random.default_rng(0)
+    K, N = 8, 3000
+    corr = rng.random((K, N)) < 0.5
+    base = rng.random(N)[None, :]
+    assert matched_draw_auroc(np.repeat(base, K, 0), corr) == pytest.approx(0.5)     # input-only
+    assert matched_draw_auroc(base + 0.3 * corr, corr) == pytest.approx(1.0)          # tracks
+    assert matched_draw_auroc(base + rng.random((K, N)), corr) == pytest.approx(0.5, abs=0.02)
+    # brute force on a tiny case
+    s = np.array([[0.1, 0.5], [0.4, 0.5], [0.3, 0.2]]); c = np.array([[0, 1], [1, 0], [1, 1]], bool)
+    # input 0: correct {0.4,0.3} vs wrong {0.1} -> 2/2 ; input 1: correct {0.5,0.2} vs wrong {0.5} -> 0.5+0 = 0.5/2
+    assert matched_draw_auroc(s, c) == pytest.approx((2 + 0.5) / 4)

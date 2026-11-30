@@ -1,0 +1,58 @@
+step     50 loss 2.3014 eval acc 0.0995 (2s)
+step    100 loss 2.2957 eval acc 0.0948 (3s)
+step    150 loss 2.3142 eval acc 0.1032 (5s)
+step    200 loss 2.3057 eval acc 0.1105 (7s)
+step    250 loss 2.3217 eval acc 0.1035 (9s)
+step    300 loss 2.1498 eval acc 0.1035 (11s)
+step    350 loss 2.0839 eval acc 0.1022 (12s)
+step    400 loss 2.1044 eval acc 0.1045 (14s)
+step    450 loss 2.0577 eval acc 0.1080 (16s)
+step    500 loss 2.1364 eval acc 0.1072 (18s)
+step    550 loss 2.0506 eval acc 0.1103 (20s)
+step    600 loss 2.0447 eval acc 0.1103 (22s)
+step    650 loss 2.0384 eval acc 0.1172 (23s)
+step    700 loss 1.9559 eval acc 0.1163 (25s)
+step    750 loss 1.8427 eval acc 0.1325 (37s)
+step    800 loss 1.8777 eval acc 0.1353 (77s)
+step    850 loss 1.8520 eval acc 0.1690 (155s)
+step    900 loss 1.8540 eval acc 0.1747 (181s)
+step    950 loss 1.7778 eval acc 0.2005 (183s)
+step   1000 loss 1.5458 eval acc 0.2357 (185s)
+step   1050 loss 1.4833 eval acc 0.2535 (187s)
+step   1100 loss 1.3764 eval acc 0.3340 (188s)
+step   1150 loss 1.3856 eval acc 0.3618 (190s)
+step   1200 loss 1.2630 eval acc 0.3972 (192s)
+step   1250 loss 1.1541 eval acc 0.4605 (194s)
+step   1300 loss 0.8681 eval acc 0.5587 (195s)
+step   1350 loss 0.8381 eval acc 0.6320 (197s)
+step   1400 loss 0.9047 eval acc 0.6432 (200s)
+step   1450 loss 0.6936 eval acc 0.6560 (202s)
+step   1500 loss 0.4975 eval acc 0.7685 (204s)
+task model: stop step 1500, stop-eval acc 0.7685, fit acc 0.7503, test acc 0.7680
+clean observer   AUROC 0.9781 ECE 0.0144
+clean probe@0    AUROC 0.5000 ECE 0.0202
+clean probe@1    AUROC 0.9609 ECE 0.0218
+clean probe@2    AUROC 0.9691 ECE 0.0208
+clean probe@3    AUROC 0.9748 ECE 0.0104
+clean softmax    AUROC 0.9759 ECE 0.0476
+residual RMS: r0=1.429, r1=2.029, r2=3.513, r3=4.458
+j=0 s=0.25 acc 0.363 | observer:0.0 probe@0:0.0 probe@1:0.504 probe@2:0.502 probe@3:0.549 softmax:0.805
+j=0 s=0.5  acc 0.146 | observer:0.0 probe@0:0.0 probe@1:0.496 probe@2:0.514 probe@3:0.614 softmax:0.873
+j=0 s=1.0  acc 0.097 | observer:0.0 probe@0:0.0 probe@1:0.485 probe@2:0.51 probe@3:0.664 softmax:0.942
+j=0 s=2.0  acc 0.099 | observer:0.0 probe@0:0.0 probe@1:0.455 probe@2:0.494 probe@3:0.628 softmax:0.957
+j=0 s=4.0  acc 0.097 | observer:0.0 probe@0:0.0 probe@1:0.455 probe@2:0.484 probe@3:0.57 softmax:0.954
+j=1 s=0.25 acc 0.419 | observer:0.0 probe@0:0.0 probe@1:0.505 probe@2:0.506 probe@3:0.533 softmax:0.808
+j=1 s=0.5  acc 0.158 | observer:0.0 probe@0:0.0 probe@1:0.502 probe@2:0.527 probe@3:0.589 softmax:0.904
+j=1 s=1.0  acc 0.100 | observer:0.0 probe@0:0.0 probe@1:0.495 probe@2:0.535 probe@3:0.596 softmax:0.953
+j=1 s=2.0  acc 0.101 | observer:0.0 probe@0:0.0 probe@1:0.498 probe@2:0.526 probe@3:0.555 softmax:0.958
+j=1 s=4.0  acc 0.099 | observer:0.0 probe@0:0.0 probe@1:0.502 probe@2:0.513 probe@3:0.517 softmax:0.953
+j=2 s=0.25 acc 0.465 | observer:0.0 probe@0:0.0 probe@1:0.0 probe@2:0.502 probe@3:0.59 softmax:0.85
+j=2 s=0.5  acc 0.184 | observer:0.0 probe@0:0.0 probe@1:0.0 probe@2:0.502 probe@3:0.607 softmax:0.927
+j=2 s=1.0  acc 0.107 | observer:0.0 probe@0:0.0 probe@1:0.0 probe@2:0.501 probe@3:0.579 softmax:0.944
+j=2 s=2.0  acc 0.100 | observer:0.0 probe@0:0.0 probe@1:0.0 probe@2:0.5 probe@3:0.559 softmax:0.946
+j=2 s=4.0  acc 0.101 | observer:0.0 probe@0:0.0 probe@1:0.0 probe@2:0.5 probe@3:0.529 softmax:0.946
+j=3 s=0.25 acc 0.710 | observer:0.0 probe@0:0.0 probe@1:0.0 probe@2:0.0 probe@3:0.491 softmax:0.701
+j=3 s=0.5  acc 0.586 | observer:0.0 probe@0:0.0 probe@1:0.0 probe@2:0.0 probe@3:0.494 softmax:0.84
+j=3 s=1.0  acc 0.364 | observer:0.0 probe@0:0.0 probe@1:0.0 probe@2:0.0 probe@3:0.5 softmax:0.917
+j=3 s=2.0  acc 0.218 | observer:0.0 probe@0:0.0 probe@1:0.0 probe@2:0.0 probe@3:0.501 softmax:0.934
+j=3 s=4.0  acc 0.152 | observer:0.0 probe@0:0.0 probe@1:0.0 probe@2:0.0 probe@3:0.501 softmax:0.941
