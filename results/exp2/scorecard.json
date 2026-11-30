@@ -1,0 +1,120 @@
+{
+ "PA": {
+  "per_model": {
+   "qwen1.5b-instruct": null
+  },
+  "classes": {
+   "qwen1.5b-instruct": "BLIND"
+  },
+  "verdict": "NOT TESTABLE"
+ },
+ "PB": {
+  "signal": {
+   "per_model": {
+    "qwen1.5b-instruct": true
+   },
+   "verdict": "HOLDS IN THE ONLY TESTABLE MODEL (rule needs two)"
+  },
+  "state_reading": {
+   "per_model": {
+    "qwen1.5b-instruct": true
+   },
+   "verdict": "HOLDS IN THE ONLY TESTABLE MODEL (rule needs two)"
+  }
+ },
+ "PC": {
+  "per_model": {
+   "qwen1.5b-base": false,
+   "qwen1.5b-instruct": false
+  },
+  "sensitivity": {
+   "qwen1.5b-base": 0.5103813136354561,
+   "qwen1.5b-instruct": 0.5478152049223068
+  },
+  "verdict": "FAILED"
+ },
+ "PD": {
+  "per_size": {
+   "qwen1.5b": {
+    "no_faithfulness_change": {
+     "IK": null,
+     "V_fix": null
+    },
+    "ece_diff_V_cons": -0.10387213065102702,
+    "ece_testable": false,
+    "ece_clause": null
+   }
+  },
+  "clause1_verdict": "NOT TESTABLE",
+  "clause2_verdict": "NOT TESTABLE",
+  "note": "ECE clause uses point estimates; the registered 95% interval excluding 0 is not computed (see RESULTS)"
+ },
+ "S1": {
+  "gap": {
+   "qwen1.5b-base": 0.10833925541922207,
+   "qwen1.5b-instruct": 0.132994509571153
+  },
+  "verdict": "FAILED"
+ },
+ "S2": {
+  "cc": "CONFIRMED",
+  "dm": "FAILED",
+  "dm_values": {
+   "qwen1.5b-base": 0.5058850680821602,
+   "qwen1.5b-instruct": 0.4975767366720517
+  }
+ },
+ "S3": {
+  "verdict": "CONFIRMED"
+ },
+ "S4": {
+  "verdict": "CONFIRMED"
+ },
+ "S5": {
+  "fit_layers": "FAILED",
+  "heldout": "FAILED",
+  "beats_IK": "FAILED"
+ },
+ "S6": {
+  "V_text_7b_instruct_ge_0.70": null,
+  "no_V_cons_over_V_text": "CONFIRMED"
+ },
+ "checks": {
+  "qwen1.5b-base": {
+   "blind_bit_identical": true,
+   "oracle": 1.0,
+   "synthetic": "INDETERMINATE",
+   "synthetic_strong": null,
+   "equivalence": {
+    "max_abs_diff_letters": 0.17076492309570312,
+    "max_abs_diff_verdict": 0.16024017333984375,
+    "argmax_agreement": 1.0,
+    "n_items": 8
+   },
+   "gates": {
+    "G1_acc_in_range": true,
+    "G1_letter_mass": true,
+    "G2_IK": false,
+    "G2_V": false
+   }
+  },
+  "qwen1.5b-instruct": {
+   "blind_bit_identical": true,
+   "oracle": 1.0,
+   "synthetic": "INDETERMINATE",
+   "synthetic_strong": null,
+   "equivalence": {
+    "max_abs_diff_letters": 0.2126331329345703,
+    "max_abs_diff_verdict": 0.28267860412597656,
+    "argmax_agreement": 1.0,
+    "n_items": 8
+   },
+   "gates": {
+    "G1_acc_in_range": true,
+    "G1_letter_mass": true,
+    "G2_IK": false,
+    "G2_V": true
+   }
+  }
+ }
+}
