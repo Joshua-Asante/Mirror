@@ -26,6 +26,9 @@ MODELS = {
     "qwen1.5b-base": ("Qwen/Qwen2.5-1.5B", "8faed761d45a263340a0528343f099c05c9a4323"),
     "qwen7b-instruct": ("Qwen/Qwen2.5-7B-Instruct", "a09a35458c702b33eeacc393d103063234e8bc28"),
     "qwen7b-base": ("Qwen/Qwen2.5-7B", "d149729398750b98c0af14eb82c78cfe92750796"),
+    # addendum 3: a second model family
+    "olmo2-7b-base": ("allenai/OLMo-2-1124-7B", "7df9a82518afdecae4e8c026b27adccc8c1f0032"),
+    "olmo2-7b-instruct": ("allenai/OLMo-2-1124-7B-Instruct", "470b1fba1ae01581f270116362ee4aa1b97f4c84"),
 }
 MMLU = ("cais/mmlu", "all", "c30699e8356da336a370243923dbaf21066bb9fe")
 
@@ -40,7 +43,7 @@ SMOKE = dict(PLAN, n_cal=6, n_fit=10, n_fit_noise=6, n_test=8, K=3, fit_draws=2,
 
 
 def plan_for(model: str, smoke: bool) -> dict:
-    return SMOKE if smoke else (PLAN_7B if model.startswith("qwen7b") else PLAN)
+    return SMOKE if smoke else (PLAN_7B if model.startswith(("qwen7b", "olmo2-7b")) else PLAN)
 
 
 # =============================================================================================

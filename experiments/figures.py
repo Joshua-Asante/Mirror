@@ -236,8 +236,8 @@ def exp2(root="results/exp2"):
     ax.scatter([], [], color=TEXT2, marker="s", s=22, label="Base"); ax.scatter([], [], color=TEXT2, marker="o", s=22, label="Instruct")
     ax.axhline(0.5, color=TEXT2, lw=1, ls=(0, (4, 3)))
     ax.set_xlabel("clean AUROC (how well the report predicts correctness)"); ax.set_ylabel("matched-draw AUROC (does it track the state)")
-    ax.set_title("Calibration is not faithfulness", loc="left", fontsize=10); ax.legend(fontsize=7, loc="upper left")
-    fig.text(0.99, -0.02, "larger markers: 7B · smaller: 1.5B", ha="right", fontsize=7, color=TEXT2)
+    ax.set_title("Predicting correctness vs tracking the perturbed state", loc="left", fontsize=10); ax.legend(fontsize=7, loc="upper left")
+    fig.text(0.99, -0.06, "larger markers: 7B · smaller: 1.5B", ha="right", fontsize=7, color=TEXT2)
     fig.savefig(f"{out}/clean_auroc_vs_mda.png"); plt.close(fig)
     print("wrote", out)
 
