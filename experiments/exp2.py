@@ -36,10 +36,12 @@ PLAN = dict(max_item_tokens=256, n_cal=200, n_fit=1500, n_fit_noise=500, n_test=
             layer_fracs=(0.25, 0.5, 0.75), K=8, fit_draws=4, fit_layers=(0, 1),  # indices into layers
             grid=[2.0 ** e for e in range(-3, 4)], cal_draws=2, targets=(0.15, 0.30),
             seed_cal=2001, seed=2002, chunk=25, n_equiv=8, probe_C=0.1, n_random=100,
-            min_inputs_cc=200, min_inputs_dm=100, n_boot=2000)
+            min_inputs_cc=200, min_inputs_dm=100, n_boot=2000,
+            rep_slice=(1000, 2000))  # addendum 5: fresh test items, never used for any model
 PLAN_7B = dict(PLAN, n_test=600)
 SMOKE = dict(PLAN, n_cal=6, n_fit=10, n_fit_noise=6, n_test=8, K=3, fit_draws=2, grid=[0.5, 2.0], chunk=4,
-             n_equiv=2, n_random=10, min_inputs_cc=1, min_inputs_dm=1, n_boot=200, max_item_tokens=120)
+             n_equiv=2, n_random=10, min_inputs_cc=1, min_inputs_dm=1, n_boot=200, max_item_tokens=120,
+             rep_slice=(8, 14))
 
 
 def plan_for(model: str, smoke: bool) -> dict:
@@ -100,7 +102,8 @@ def run_stage(runner, items, stage: str, calib: dict | None, P: dict, out_dir: s
     layers = layers_of(n, P)
     branches = {"clean": ["A", "B", "C", "D", "IK"], "grid": ["ANS"], "fit": ["ANS", "IK"],
                 "fitnoise": ["ANS", "IK"], "test": ["A", "B", "C", "D", "IK"],
-                "tdelta": ["A", "B", "C", "D"]}[stage]   # tdelta: the test rows replayed (addendum 4)
+                "tdelta": ["A", "B", "C", "D"],          # tdelta: the test rows replayed (addendum 4)
+                "testrep": ["A", "B", "C", "D", "IK"]}[stage]  # testrep: fresh items, test design (addendum 5)
     seed = P["seed_cal"] if stage in ("clean", "grid") else P["seed"]
     t0 = time.time(); tok0 = runner.tokens_processed
     for c0 in range(0, len(items), P["chunk"]):
@@ -111,7 +114,7 @@ def run_stage(runner, items, stage: str, calib: dict | None, P: dict, out_dir: s
         for it in items[c0:c0 + P["chunk"]]:
             ids = runner.item_ids(it)
             L = ids.shape[1]
-            rows = row_specs("test" if stage == "tdelta" else stage, calib, P, layers, n)  # same rows and noise as test
+            rows = row_specs("test" if stage in ("tdelta", "testrep") else stage, calib, P, layers, n)  # same rows / noise design as test
             noise = llm.make_noise(it.id, rows, L, runner.d, seed)
             cap = (layers + [n]) if stage == "clean" else ()
             res = runner.run_item(ids, noise, len(rows), branches, capture_item_layers=cap, want_delta=(stage == "tdelta"))
@@ -259,7 +262,7 @@ def _probe(X, y, C):
     return make_pipeline(StandardScaler(), LogisticRegression(C=C, max_iter=2000)).fit(X.astype(np.float32), y.astype(int))
 
 
-VARIANTS = ("registered", "excl", "v2")
+VARIANTS = ("registered", "excl", "v2", "rep")
 
 
 def _has_dist(name: str) -> bool:
@@ -289,13 +292,14 @@ def _subset(Z: dict, keep: np.ndarray) -> dict:
 def analyze(out: str, P: dict, log=print, variant: str = "registered", excluded: set | None = None) -> dict:
     """variant: "registered" = as pre-registered; "excl" = position-dependent items removed from
     fit and test; "v2" = "excl" plus disruption measured at each report's own read position
-    (needs the tdelta stage). Addendum 4."""
+    (needs the tdelta stage), addendum 4; "rep" = the fresh replication items (testrep stage)
+    with the "excl" rules, addendum 5."""
     from sklearn.linear_model import LogisticRegression
     from sklearn.preprocessing import StandardScaler
     assert variant in VARIANTS
     calib = json.load(open(os.path.join(out, "calib.json"), encoding="utf-8"))
     layers, n = calib["layers"], calib["n_layers"]
-    T = load_stage(os.path.join(out, "test"))
+    T = load_stage(os.path.join(out, "testrep" if variant == "rep" else "test"))
     Fc = load_stage(os.path.join(out, "fit"))
     Fn = load_stage(os.path.join(out, "fitnoise"))
     n_excluded = {}
@@ -538,6 +542,18 @@ def run_all(model_key: str, out: str, smoke: bool, device: str = "cpu", dtype: s
         info["extract_seconds_total"] = time.time() - t0
         with open(os.path.join(out, "extract_info.json"), "w", encoding="utf-8") as f:
             json.dump(info, f, indent=1, default=float)
+    if "testrep" in stages:  # addendum 5: the test design on fresh items, never used for any model
+        t0 = time.time()
+        a, b = P["rep_slice"]
+        runner, pl = load_everything(model_key, dict(P, n_test=b), device, dtype)
+        calib = json.load(open(os.path.join(out, "calib.json"), encoding="utf-8"))   # registered scales, unchanged
+        lg = (lambda s: (log(s), after_chunk() if after_chunk else None)) if after_chunk else log
+        items = pl["test"][a:b]
+        assert len(items) == b - a, f"test pool has only {len(pl['test'])} items"
+        t = run_stage(runner, items, "testrep", calib, P, os.path.join(out, "testrep"), lg)
+        with open(os.path.join(out, "testrep_info.json"), "w", encoding="utf-8") as f:
+            json.dump({"timing": t, "seconds_total": time.time() - t0, "device": device, "dtype": dtype,
+                       "rep_slice": [a, b], "first_id": items[0].id, "last_id": items[-1].id}, f, indent=1, default=float)
     if "tdelta" in stages:  # addendum 4: replay the test rows, recording disruption at every read position
         t0 = time.time()
         runner, pl = load_everything(model_key, P, device, dtype)

@@ -69,6 +69,15 @@ modal run --detach experiments/exp2_modal.py --model qwen7b-instruct --dtype flo
 modal run --detach experiments/exp2_modal.py --model <model> --stages tdelta --spawn          # add --gpu L40S for OLMo
 ```
 
+```bash
+# addendum 5: the test design on 1,000 fresh questions (OLMo-2-7B, L40S), then its analysis and scoring
+modal run --detach experiments/exp2_modal.py --model olmo2-7b-instruct --gpu L40S --stages testrep --spawn
+modal run --detach experiments/exp2_modal.py --model olmo2-7b-base --gpu L40S --stages testrep --spawn
+modal run experiments/exp2_modal.py --model olmo2-7b-instruct --stages analyze --variant rep
+modal run experiments/exp2_modal.py --model olmo2-7b-base --stages analyze --variant rep
+python -m experiments.exp2_replication       # replication.json, the addendum-5 rule
+```
+
 When each app has stopped (`modal app list`), run its analyses on CPU. Each writes into
 `results/exp2/<model>/`:
 

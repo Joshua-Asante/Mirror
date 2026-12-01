@@ -68,7 +68,7 @@ def extract(model: str, smoke: bool = False, dtype: str = "bfloat16", gpu: str =
     t0 = time.time()
     out = _dir(model, smoke, dtype)
     run_all(model, out, smoke, device="cuda", dtype=dtype, stages=(stage,), after_chunk=volume.commit)
-    info_name = "extract_info.json" if stage == "extract" else "tdelta_info.json"
+    info_name = "extract_info.json" if stage == "extract" else f"{stage}_info.json"
     info = json.load(open(os.path.join(out, info_name), encoding="utf-8"))
     hours = (time.time() - t0) / 3600
     info["modal"] = {"gpu": gpu, "gpu_name": torch.cuda.get_device_name(0), "torch": str(torch.__version__),
@@ -126,7 +126,8 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
          spawn: bool = False, gpu: str = GPU, observer_pairs: str = "", observer_out: str = "",
          variant: str = "registered"):
     """Stages: download, extract, tdelta (addendum 4: replay test rows to record disruption at every
-    read position), analyze. --variant registered|excl|v2 selects the analysis (addendum 4)."""
+    read position), testrep (addendum 5: the test design on fresh items), analyze.
+    --variant registered|excl|v2|rep selects the analysis (addenda 4 and 5)."""
     """--spawn (use with `modal run --detach`): start extract with .spawn() and return at once, so a
     dropped local connection cannot cancel the GPU call. Check progress with `modal app logs <app-id>`;
     run `--stages analyze` once the app has stopped."""
@@ -148,7 +149,7 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
     ex = extract.with_options(gpu=gpu, memory=mem * 1024) if gpu != GPU else extract
     if "download" in st:
         print(download.remote(model))
-    gstage = "tdelta" if "tdelta" in st else "extract" if "extract" in st else None
+    gstage = next((g for g in ("testrep", "tdelta", "extract") if g in st), None)
     if gstage and spawn:
         call = ex.spawn(model, smoke, dtype, gpu, mem, gstage)
         print(gstage, "spawned:", call.object_id, "- the client can exit now; run --stages analyze when the app stops")
