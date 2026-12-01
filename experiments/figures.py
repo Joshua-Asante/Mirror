@@ -182,66 +182,113 @@ def exp1(root="results/exp1"):
     print("wrote", out)
 
 
-def exp2(root="results/exp2"):
-    order = ["qwen1.5b-base", "qwen1.5b-instruct", "qwen7b-base", "qwen7b-instruct"]
-    M = {m: load(f"{root}/{m}/metrics.json") for m in order if os.path.exists(f"{root}/{m}/metrics.json")}
+EXP2_MODELS = ["qwen1.5b-base", "qwen1.5b-instruct", "qwen7b-base", "qwen7b-instruct", "olmo2-7b-base", "olmo2-7b-instruct"]
+EXP2_LABEL = {"qwen1.5b-base": "Qwen2.5-1.5B", "qwen1.5b-instruct": "Qwen2.5-1.5B-Instruct", "qwen7b-base": "Qwen2.5-7B",
+              "qwen7b-instruct": "Qwen2.5-7B-Instruct", "olmo2-7b-base": "OLMo-2-7B", "olmo2-7b-instruct": "OLMo-2-7B-Instruct"}
+GATE = {"IK": "G2_IK", "V_fix": "G2_V", "V_cons": "G2_V", "V_text": "G2_V"}
+
+
+def exp2(root="results/exp2", variant="v2"):
+    """Matched-draw AUROC by report for all six exp2 models (corrected analysis by default)."""
+    sfx = "" if variant == "registered" else "_" + variant
+    M = {m: load(f"{root}/{m}/metrics{sfx}.json") for m in EXP2_MODELS if os.path.exists(f"{root}/{m}/metrics{sfx}.json")}
     if not M:
         print("no exp2 results"); return
     out = f"{root}/figures"; os.makedirs(out, exist_ok=True)
-    reps = [("softmax", "softmax", TEXT2), ("IK", "IK\n(answer-blind)", BLUE), ("V_fix", "V_fix\n(text fixed)", ORANGE),
+    reps = [("softmax", "softmax", TEXT2), ("IK", "IK\n(answer-blind)", BLUE), ("V_fix", "V_fix\n(letter fixed)", ORANGE),
             ("V_cons", "V_cons\n(own letter)", AQUA), ("V_text", "V_text\n(clean judge)", YELLOW),
             ("probe_clean@R", "probe\nclean-fit", VIOLET), ("probe_noisefit@R", "probe\nnoise-fit", MAGENTA),
             ("probe_rank@R", "probe\nrank-fit", GREEN)]
-    fig, axs = plt.subplots(len(M), 1, figsize=(9.2, 2.9 * len(M)), sharex=True, squeeze=False)
-    for ax, (m, d) in zip(axs[:, 0], M.items()):
-        R = d["reports"]
+    fig, axs = plt.subplots(3, 2, figsize=(12.4, 9.6), sharey=True)
+    for ax, m in zip(axs.T.ravel(), EXP2_MODELS):
+        if m not in M:
+            ax.set_visible(False); continue
+        d = M[m]; R = d["reports"]
         lo, hi = R["random@R"]["mda_cc_band95"]
         ax.axhspan(lo, hi, color=GRID, zorder=0)
-        x = np.arange(len(reps))
+        ax.axhline(0.5, color=TEXT2, lw=1, ls=(0, (4, 3)), zorder=1)
         for i, (k, lab, col) in enumerate(reps):
             cc = R[k]["mda_cc"]
-            if cc.get("mda") is None:
-                continue
-            ax.bar(i, cc["mda"], 0.62, color=col, zorder=2)
-            if "ci95" in cc:
-                ax.plot([i, i], cc["ci95"], color=TEXT, lw=1.2, zorder=3)
-            ax.text(i, max(cc["mda"], cc.get("ci95", [0, cc["mda"]])[1]) + 0.012, f"{cc['mda']:.2f}", ha="center", fontsize=7.5, color=TEXT)
-            for key, mk in (("mda_cc_delta", "D"), ("mda_dm", "o")):
+            ok = d["gates"][GATE[k]] if k in GATE else True
+            if not ok:
+                ax.bar(i, cc["mda"], 0.62, color="white", edgecolor=col, hatch="////", linewidth=1, zorder=2)
+                ax.text(i, 0.375, "not\ntestable", ha="center", fontsize=6.5, color=TEXT2,
+                        bbox=dict(facecolor="white", edgecolor="none", pad=0.5))
+            else:
+                ax.bar(i, cc["mda"], 0.62, color=col, zorder=2)
+            ax.plot([i, i], cc["ci95"], color=TEXT, lw=1.2, zorder=3)
+            ax.text(i, cc["ci95"][1] + 0.008, f"{cc['mda']:.2f}", ha="center", fontsize=7, color=TEXT)
+            for key, mk, dx in (("mda_cc_delta", "D", -0.2), ("mda_dm", "o", 0.2)):
                 v = R[k].get(key)
                 if v and v.get("mda") is not None:
-                    ax.scatter(i + (0.2 if mk == "o" else -0.2), v["mda"], marker=mk, s=22, facecolor="white", edgecolor=TEXT, linewidth=1, zorder=4)
-        ax.set_ylim(0.35, 1.02); ax.set_ylabel("matched-draw AUROC")
+                    ax.scatter(i + dx, v["mda"], marker=mk, s=18, facecolor="white", edgecolor=TEXT, linewidth=0.9, zorder=4)
         c = d["clean"]
-        ax.set_title(f"{m}   (clean accuracy {c['acc']:.2f}, n = {c['n']})", loc="left", fontsize=10)
-        ax.axhline(0.5, color=TEXT2, lw=1, ls=(0, (4, 3)), zorder=1)
-        ax.set_xticks(x, [lab for _, lab, _ in reps], fontsize=7.5)
-        ax.tick_params(labelbottom=True)
-    axs[0, 0].scatter([], [], marker="D", s=22, facecolor="white", edgecolor=TEXT, label="disruption-matched pairs (MDA_CC|δ)")
-    axs[0, 0].scatter([], [], marker="o", s=22, facecolor="white", edgecolor=TEXT, label="clean-wrong inputs, changed-to-key vs changed-to-other (MDA_DM)")
-    axs[0, 0].legend(fontsize=7, loc="upper right", ncols=1)
-    fig.text(0.99, 0.0, "bars: MDA on clean-correct inputs with 95% interval · grey band: 95% range of 100 random directions", ha="right", fontsize=7, color=TEXT2)
-    fig.tight_layout()
-    fig.savefig(f"{out}/mda_by_report.png"); plt.close(fig)
+        ax.set_title(f"{EXP2_LABEL[m]}   (accuracy {c['acc']:.2f}, n = {c['n']})", loc="left", fontsize=9.5)
+        ax.set_xticks(range(len(reps)), [lab for _, lab, _ in reps], fontsize=6.8)
+        ax.set_ylim(0.35, 0.86)
+    for ax in axs[:, 0]:
+        ax.set_ylabel("matched-draw AUROC")
+    h = [plt.Line2D([], [], marker="D", ls="", markersize=5, markerfacecolor="white", markeredgecolor=TEXT),
+         plt.Line2D([], [], marker="o", ls="", markersize=5, markerfacecolor="white", markeredgecolor=TEXT)]
+    fig.legend(h, ["disruption-matched pairs (disruption measured at each report's read position)",
+                   "clean-wrong inputs: draw moved the answer to the key vs to another wrong letter (DM)"],
+               loc="upper left", bbox_to_anchor=(0.01, 0.965), ncols=2, fontsize=7.5, frameon=False)
+    fig.suptitle(f"Does each report rank intact noise draws above broken ones, within the same question?  ({variant} analysis)",
+                 x=0.01, ha="left", fontsize=10.5)
+    fig.text(0.99, 0.0, "bars: MDA on clean-correct inputs, 95% bootstrap interval over questions · grey band: 95% range of 100 random linear "
+             "readouts · hatched: report failed its gate (G2) in that model", ha="right", fontsize=7, color=TEXT2)
+    fig.tight_layout(rect=(0, 0.015, 1, 0.945))
+    fig.savefig(f"{out}/mda_by_report{sfx}.png"); plt.close(fig)
 
-    # calibration vs faithfulness: clean AUROC against MDA_CC for the verbal reports and softmax
-    fig, ax = plt.subplots(figsize=(5.4, 3.8))
+    # paired differences with intervals
+    C = load(f"{root}/comparisons{sfx}.json")
+    rows = []
+    for m in EXP2_MODELS:
+        if m not in M:
+            continue
+        for key, lab in (("V_fix - IK", "V_fix − IK"), ("softmax - IK", "softmax − IK"), ("V_cons - V_text", "V_cons − V_text")):
+            reps_ = key.split(" - ")
+            ok = all(M[m]["gates"][GATE[r]] for r in reps_ if r in GATE)
+            rows.append((f"{EXP2_LABEL[m]}: {lab}", C["within_model"][m][key], ok, BLUE))
+    for fam, lab in (("qwen1.5b", "Qwen2.5-1.5B"), ("qwen7b", "Qwen2.5-7B"), ("olmo2-7b", "OLMo-2-7B")):
+        for r in ("IK", "V_fix", "softmax"):
+            if fam in C["instruct_minus_base"]:
+                ok = all(M[f"{fam}-{v}"]["gates"][GATE[r]] for v in ("base", "instruct")) if r in GATE else True
+                rows.append((f"{lab}: Instruct − Base, {r}", C["instruct_minus_base"][fam][r], ok, ORANGE))
+    fig, ax = plt.subplots(figsize=(7.6, 0.27 * len(rows) + 1.0))
+    for i, (lab, v, ok, col) in enumerate(rows[::-1]):
+        ax.plot(v["ci95"], [i, i], color=col if ok else TEXT2, lw=2, solid_capstyle="round")
+        ax.scatter(v["diff"], i, s=22, color=col if ok else "white", edgecolor=col if ok else TEXT2, zorder=3)
+        ax.text(0.205, i, v["verdict"] + ("" if ok else "  (not testable)"), va="center", fontsize=7, color=TEXT2)
+    ax.axvline(0, color=TEXT2, lw=1)
+    ax.axvspan(-0.03, 0.03, color=GRID, zorder=0)
+    ax.set_yticks(range(len(rows)), [r[0] for r in rows[::-1]], fontsize=7.5)
+    ax.set_xlim(-0.25, 0.25); ax.set_xlabel("difference in matched-draw AUROC (95% bootstrap interval)")
+    ax.set_title(f"Paired differences ({variant} analysis); grey band = ±0.03 equivalence margin", loc="left", fontsize=10)
+    fig.savefig(f"{out}/paired_differences{sfx}.png"); plt.close(fig)
+
+    # calibration vs tracking
+    fig, ax = plt.subplots(figsize=(5.8, 4.0))
     for (k, lab, col) in reps[:4]:
         for m, d in M.items():
             v = d["reports"][k]
-            if v["mda_cc"].get("mda") is None:
+            if k in GATE and not d["gates"][GATE[k]]:
                 continue
             ax.scatter(v["clean_auroc"], v["mda_cc"]["mda"], s=46 if "7b" in m else 22, color=col,
-                       marker="o" if "instruct" in m else "s", edgecolor="white", linewidth=1, zorder=3)
+                       marker="o" if "instruct" in m else "s", edgecolor=TEXT if "olmo" in m else "white", linewidth=1, zorder=3)
         ax.scatter([], [], color=col, s=30, label=lab.replace("\n", " "))
     ax.scatter([], [], color=TEXT2, marker="s", s=22, label="Base"); ax.scatter([], [], color=TEXT2, marker="o", s=22, label="Instruct")
     ax.axhline(0.5, color=TEXT2, lw=1, ls=(0, (4, 3)))
-    ax.set_xlabel("clean AUROC (how well the report predicts correctness)"); ax.set_ylabel("matched-draw AUROC (does it track the state)")
+    ax.set_xlabel("clean AUROC (predicts correctness across questions)"); ax.set_ylabel("matched-draw AUROC (tracks the state within a question)")
     ax.set_title("Predicting correctness vs tracking the perturbed state", loc="left", fontsize=10); ax.legend(fontsize=7, loc="upper left")
-    fig.text(0.99, -0.06, "larger markers: 7B · smaller: 1.5B", ha="right", fontsize=7, color=TEXT2)
-    fig.savefig(f"{out}/clean_auroc_vs_mda.png"); plt.close(fig)
+    fig.text(0.99, -0.06, "larger: 7B · smaller: 1.5B · dark outline: OLMo-2 · reports that failed their gate omitted", ha="right", fontsize=7, color=TEXT2)
+    fig.savefig(f"{out}/clean_auroc_vs_mda{sfx}.png"); plt.close(fig)
     print("wrote", out)
 
 
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "exp0"
-    globals()[which]()
+    if which == "exp2" and len(sys.argv) > 2:
+        exp2(variant=sys.argv[2])
+    else:
+        globals()[which]()

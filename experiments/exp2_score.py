@@ -2,7 +2,8 @@
 results/exp2/comparisons.json. See PREREG_exp2.md (and addenda 1-2) for the rules.
 
     python -m experiments.exp2_compare && python -m experiments.exp2_score
-    python -m experiments.exp2_score --corrected    # addendum 4: metrics_v2.json / comparisons_v2.json
+    python -m experiments.exp2_score --variant excl  # addendum 4: metrics_excl.json / comparisons_excl.json
+    python -m experiments.exp2_score --variant v2    # addendum 4: metrics_v2.json / comparisons_v2.json (--corrected is an alias)
 
 Per-model outcomes are True / False / None. None means "not testable for this model": the report
 fails gate G2, or the verdict is UNDETERMINED (too few informative inputs). None is excluded from
@@ -157,14 +158,14 @@ def score(partial: bool = False, metrics_name="metrics.json", comparisons_name="
                          "synthetic_strong": M[m]["checks"].get("synthetic_strong_verdict"),
                          "equivalence": M[m]["config"]["equivalence"], "gates": M[m]["gates"]} for m in models}
     write_json(f"{ROOT}/{out_name}", out)
-    print(json.dumps(out, indent=1, ensure_ascii=False, default=str))
+    print(json.dumps(out, indent=1, default=str))  # ASCII on stdout: Windows consoles and pipes may not be UTF-8
     return out
 
 
 if __name__ == "__main__":
     import sys
-    if "--corrected" in sys.argv:
-        score(partial="--partial" in sys.argv, metrics_name="metrics_v2.json", comparisons_name="comparisons_v2.json",
-              out_name="scorecard_v2.json")
-    else:
-        score(partial="--partial" in sys.argv)
+    variant = sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else ("v2" if "--corrected" in sys.argv else "registered")
+    assert variant in ("registered", "excl", "v2"), variant
+    sfx = "" if variant == "registered" else "_" + variant
+    score(partial="--partial" in sys.argv, metrics_name=f"metrics{sfx}.json", comparisons_name=f"comparisons{sfx}.json",
+          out_name=f"scorecard{sfx}.json")

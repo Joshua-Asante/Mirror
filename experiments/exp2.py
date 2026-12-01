@@ -262,6 +262,15 @@ def _probe(X, y, C):
 VARIANTS = ("registered", "excl", "v2")
 
 
+def _has_dist(name: str) -> bool:
+    import importlib.metadata as md
+    try:
+        md.version(name)
+        return True
+    except md.PackageNotFoundError:
+        return False
+
+
 def position_dependent_ids() -> set:
     """Ids of MMLU test items whose options refer to other options (addendum 4)."""
     from datasets import load_dataset
@@ -544,6 +553,9 @@ def run_all(model_key: str, out: str, smoke: bool, device: str = "cpu", dtype: s
             info = json.load(open(ipath, encoding="utf-8"))
         res = analyze(out, P, log, variant=variant)
         res["config"] = info
+        import importlib.metadata as md
+        res["config"]["analysis_versions"] = {p: md.version(p) for p in ("torch", "transformers", "scikit-learn", "numpy", "scipy", "datasets")
+                                              if _has_dist(p)}
         sfx = "" if variant == "registered" else "_" + variant
         with open(os.path.join(out, f"metrics{sfx}.json"), "w", encoding="utf-8") as f:
             json.dump(res, f, indent=1, default=float)
