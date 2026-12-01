@@ -4,8 +4,7 @@
 review by Codex, OpenAI), with decisions and approvals by Joshua Asante. No human outside the
 project has reviewed it. Details are under "How this was made" at the end.
 
-**Status.** All registered and follow-up runs are complete; the replication in addendum 5 is
-pending. This document reports the corrected analysis (`v2`, addendum 4)
+**Status.** All runs are complete, including the addendum-5 replication. This document reports the corrected analysis (`v2`, addendum 4)
 as primary and keeps every registered verdict on record beside it. Nothing here has been
 reviewed by anyone outside the project except the code review of PR #4.
 
@@ -16,7 +15,7 @@ reviewed by anyone outside the project except the code review of PR #4.
 - [Addendum 3](../../PREREG_exp2_addendum3.md): cross-model observer; OLMo-2 replication; 7B in fp32.
 - [Addendum 4](../../PREREG_exp2_addendum4.md): two corrections from code review.
 - [Addendum 5](../../PREREG_exp2_addendum5.md): replication of OLMo-2-7B-Instruct's `IK` result on
-  fresh questions (pending).
+  fresh questions. Outcome: NOT REPLICATED.
 
 **Models.** Qwen2.5-1.5B and Qwen2.5-7B (Base and Instruct) are the registered models.
 OLMo-2-1124-7B (Base and Instruct) is a pre-registered follow-up.
@@ -53,14 +52,14 @@ correct?"), it does, modestly, in every model where it can be tested, across two
 | | Before answering: `IK` | After, checking a written answer: `V_fix` |
 |---|---|---|
 | Within a question (matched-draw AUROC) | 0.50–0.53 in every model | 0.55–0.63; STATE-READING in all 5 testable models |
-| Survives matching draws on disruption at its own read position | no evidence of state-reading beyond disruption, except one unreplicated case (below) | yes: 0.53–0.60, every 95% interval above 0.5 |
+| Survives matching draws on disruption at its own read position | no reproducible evidence (one boundary case did not replicate) | yes: 0.53–0.60, every 95% interval above 0.5 |
 | Across questions (clean AUROC, 7B) | 0.56–0.67: weakly calibrated | 0.65–0.73 (`V_cons`, same prompt) |
 
-The one exception on the "before" side is OLMo-2-7B-Instruct, whose `IK` is formally classed
-STATE-READING at 0.532 on a boundary margin. A pre-registered replication on fresh questions is
-pending ([addendum 5](../../PREREG_exp2_addendum5.md)). The contrast above does not depend on its
-outcome: even if it replicates, the "before" report reaches at most about 0.53, against
-0.55–0.63 for the "after" report.
+The one apparent exception on the "before" side, OLMo-2-7B-Instruct's `IK`, did not
+replicate. It was formally classed STATE-READING at 0.532 on a boundary margin. The
+pre-registered replication on 951 fresh questions ([addendum 5](../../PREREG_exp2_addendum5.md))
+found it BLIND: 0.517, 95% interval [0.501, 0.533], with DM 0.497. On the same fresh questions,
+`V_fix` was again STATE-READING in both OLMo models (0.571 Instruct, 0.542 Base).
 
 ![Matched-draw AUROC by report, six models](figures/mda_by_report_v2.png)
 
@@ -70,8 +69,8 @@ outcome: even if it replicates, the "before" report reaches at most about 0.53, 
      across questions (clean AUROC 0.50–0.52).
    - In Qwen2.5-7B it is BLIND (Base), or INDETERMINATE at 0.515 (Instruct).
    - In OLMo-2-7B it is INDETERMINATE at 0.527 (Base) and formally STATE-READING at 0.532
-     (Instruct). The latter rests on a 0.002 move past the threshold and on the DM test alone.
-     Its replication is pre-registered (see "Fragile verdicts").
+     (Instruct). The latter rested on a 0.002 move past the threshold and on the DM test alone,
+     and did not replicate on fresh questions (BLIND, 0.517; see "Replication").
 
    The same report predicts correctness *across* questions at 7B (clean AUROC 0.56–0.67). So it
    is calibrated across questions and near-blind within one.
@@ -119,7 +118,7 @@ class is not interpreted.
 | clean accuracy, n questions | 0.575, 957 | 0.580, 957 | 0.696, 573 | 0.698, 573 | 0.611, 573 | 0.578, 573 |
 
 \* Formally classed STATE-READING through the DM test alone (0.564); its disruption-matched
-MDA is 0.512 (INDETERMINATE). Replication pre-registered (addendum 5); see "Fragile verdicts".
+MDA is 0.512 (INDETERMINATE). Did not replicate on fresh questions (addendum 5: BLIND, 0.517).
 
 Intervals and every secondary statistic are in `*/metrics_v2.json`.
 
@@ -156,6 +155,10 @@ and `experiments/exp2_followup.py`.
 
 † A flip that rests on a margin of 0.002 or less; see the next section.
 
+**Addendum 5 (replication, pre-registered rule):** OLMo-2-7B-Instruct `IK` on 951 fresh
+questions: **NOT REPLICATED** (BLIND, 0.517 [0.501, 0.533], DM 0.497 [0.469, 0.527]). My
+pre-registered expectation was 45% for this outcome. Details are under "Replication".
+
 "Holds in the one testable model" means the registered rule, which needs two testable models,
 cannot confirm it.
 
@@ -167,20 +170,44 @@ labels.
 - **Qwen-7B-Instruct `IK`, registered "BLIND".** The BLIND rule needs the 90% interval to lie
   inside [0.47, 0.53]. Its upper end is 0.5297, so the label holds under only 14 of 30 bootstrap
   seeds. The estimate is 0.513–0.515 in every variant and precision.
-- **OLMo-2-7B-Instruct `IK`, v2 "STATE-READING" (O1 flip). Replication pre-registered
-  ([addendum 5](../../PREREG_exp2_addendum5.md)); not interpreted until then.**
+- **OLMo-2-7B-Instruct `IK`, v2 "STATE-READING" (O1 flip). Did not replicate
+  ([addendum 5](../../PREREG_exp2_addendum5.md)).**
   - Removing 27 questions moved MDA from 0.530 to 0.532, past the 0.53 bar. The class then
     follows from its DM test (0.564, SIGNAL), not from disruption matching (0.512).
   - It is a single model and a single unregistered DM hit, among dozens of cells, and DM is an
     imperfect control (next item).
-  - The O1 verdict is reported as scored. Until the replication on 1,000 fresh questions is in,
-    the result is not counted as evidence that any answer-blind self-report reads its state.
+  - The O1 verdict is reported as scored. On 951 fresh questions the same report was BLIND
+    (0.517, DM 0.497), so it is not evidence that any answer-blind self-report reads its state.
 - **S3 flip.** Qwen-7B-Base's clean report-position probe (0.519) lies inside the random band by
   0.0002 under excl, and 0.002 outside it as registered.
 - **The DM test does not fully control for disruption.** `neg_KL`, a pure measure of how far
   the answer distribution moved, passes it in two Qwen models (0.533 at 1.5B-Base, 0.569 at
   7B-Base). A report passing DM is therefore not proof of reading correctness rather than
   disruption. This weakens every STATE-READING label that rests on DM, including O1's.
+
+## Replication (addendum 5)
+
+**What was replicated.** OLMo-2-7B-Instruct's answer-blind report, the only one formally classed
+STATE-READING. It was rerun on questions ranked 1000–1999 in the test pool, which no model had
+seen in this study; 49 position-dependent questions were removed, leaving 951. OLMo-2-7B Base
+was the contrast. The noise design and scales were unchanged.
+
+| Fresh questions (n = 951) | `IK` MDA_CC [95%] | disruption-matched | DM [95%] | class | clean AUROC | `V_fix` | softmax |
+|---|---|---|---|---|---|---|---|
+| OLMo-2-7B-Instruct | 0.517 [0.501, 0.533] | 0.505 | 0.497 [0.469, 0.527] | **BLIND** | 0.651 | 0.571 STATE-R. | 0.670 STATE-R. |
+| OLMo-2-7B (Base) | 0.508 [0.493, 0.524] | 0.507 | 0.497 [0.466, 0.530] | BLIND | 0.569 | 0.542 STATE-R. | 0.670 STATE-R. |
+
+- **Outcome:** NOT REPLICATED, by the rule fixed in advance. MDA_CC is BLIND, and DM, which
+  carried the original class, is at chance.
+- **Instruct − Base:** +0.008 for `IK` MDA_CC (95% [−0.012, 0.028], ≈), and 0.000 for DM (95%
+  [−0.041, 0.042], unresolved).
+- **Checks:** both runs pass (blind control bit-identical, `oracle_margin` 1.0,
+  `synthetic_strong` SIGNAL).
+
+As the addendum notes, this does not exclude a true effect near 0.517: the interval reaches
+0.533. What it shows is that the STATE-READING class, and the DM result behind it, did not
+reproduce. The before/after contrast holds on the fresh questions too: the fixed-letter check
+is state-reading in both models and the answer-blind report is blind in both.
 
 ## Cross-model input-only observer
 
@@ -244,10 +271,8 @@ estimate; no fp32 check was run for OLMo-7B-Base.
   what had been seen. The `v2` analysis corrects two errors found in review; the registered
   verdicts are kept above.
 
-## Next steps (only the first is pre-registered)
+## Next steps (none pre-registered)
 
-- The pre-registered replication of OLMo-2-7B-Instruct's `IK` result on fresh questions
-  (addendum 5): committed, not yet run.
 - Separating `V_fix` from the perturbed model's surprise at the written letter. This needs the
   per-row letter probabilities from the stored activations, which are on the Modal volume, not
   in git.
@@ -259,7 +284,7 @@ estimate; no fp32 check was run for OLMo-7B-Base.
 Commit times are UTC, as recorded by each committer's clock. Push times are visible in the PR's
 GitHub timeline.
 
-| Step | Commit | Time (UTC, 2026-11-30) |
+| Step | Commit | Time (UTC, 2026-11-30 unless noted) |
 |---|---|---|
 | Pre-registration and code | `9b66e9b` | 05:03 |
 | Addendum 1 | `98c55f0` | 05:15 |
@@ -273,6 +298,8 @@ GitHub timeline.
 | OLMo, fp32 and OLMo observer outputs | `e9e19c8` | 17:56 |
 | Addendum 4 | `3d6f606` | 18:40 |
 | Addendum 4 outputs (replays, excl, v2) | `8077837` | 19:45 |
+| Addendum 5 (replication) | `af91993` | 18:52 (2026-12-01) |
+| Addendum 5 outputs | `c1a7031` | 19:28 (2026-12-01) |
 
 Output commits `47a019c`, `9ff459a`, `ed908e1`, `0425ac1`, `e9e19c8` and `8077837` were made
 on the launching branch `claude/modal-local-setup-7cab4a` and copied here. Their files are
@@ -285,7 +312,8 @@ identical to the ones in this branch.
 | Registered runs: 1.5B ×2, 7B ×2, 1.5B fp32, smoke tests | L4 | $4.60 |
 | Addendum 3: OLMo ×2 and Qwen-7B-I fp32 (L40S), failed L4 attempts, observers | L4, L40S, CPU | $5.19 |
 | Addendum 4: replays ×6, analyses, observers | L4, L40S, CPU | $2.89 |
-| **Total** | | **$12.68**, covered by free credit |
+| Addendum 5: replication, 2 × 1,000 fresh questions; CPU test runs | L40S, CPU | $2.17 |
+| **Total** | | **$14.85**, covered by free credit (ceiling $17) |
 
 ## Reproduce
 
