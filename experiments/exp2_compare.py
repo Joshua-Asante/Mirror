@@ -67,7 +67,7 @@ def main(variant: str = "registered"):
                 r: diff(a[f"{r}|cc|wins"], a[f"{r}|cc|pairs"], b[f"{r}|cc|wins"], b[f"{r}|cc|pairs"]) for r in ACROSS}
     with open(os.path.join(ROOT, f"comparisons{sfx}.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, indent=1, ensure_ascii=False)
-    print(json.dumps(out, indent=1, ensure_ascii=False))
+    print(json.dumps(out, indent=1))  # ASCII on stdout: Windows consoles and pipes may not be UTF-8
 
 
 if __name__ == "__main__":

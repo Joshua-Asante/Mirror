@@ -80,7 +80,7 @@ def main(corrected: bool = False):
                     "bf16_minus_fp32": d,
                     "classes": {r: {"bf16": Q["reports"][r]["class"], "fp32": F["reports"][r]["class"]} for r in ("IK", "V_fix")}}
     write_json(os.path.join(ROOT, "scorecard_addendum3_v2.json" if corrected else "scorecard_addendum3.json"), out)
-    print(json.dumps(out, indent=1, ensure_ascii=False, default=str))
+    print(json.dumps(out, indent=1, default=str))  # ASCII on stdout: Windows consoles and pipes may not be UTF-8
 
 
 if __name__ == "__main__":

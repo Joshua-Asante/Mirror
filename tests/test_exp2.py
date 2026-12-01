@@ -10,12 +10,15 @@ from mirror import llm
 from mirror.metrics import matched_draw_counts
 
 TOK_REPO = "Qwen/Qwen2.5-0.5B-Instruct"
+TOK_REV = "7ae557604adf67be50417f59c2c2f167def9a775"
+OLMO_REPO, OLMO_REV = "allenai/OLMo-2-1124-7B", "7df9a82518afdecae4e8c026b27adccc8c1f0032"
+# Fetch both with `python scripts/fetch_test_fixtures.py`; without them the tokenizer tests SKIP.
 
 
 @pytest.fixture(scope="module")
 def runner():
     try:
-        tok = transformers.AutoTokenizer.from_pretrained(TOK_REPO, local_files_only=True)
+        tok = transformers.AutoTokenizer.from_pretrained(TOK_REPO, revision=TOK_REV, local_files_only=True)
     except Exception:
         pytest.skip("Qwen tokenizer not cached locally")
     torch.manual_seed(0)
@@ -134,7 +137,7 @@ def test_verdicts_and_classes():
 def test_tree_runner_on_olmo2_architecture_and_tokenizer():
     """Addendum 3 runs OLMo-2: same checks as for Qwen on a tiny random Olmo2 with the real tokenizer."""
     try:
-        tok = transformers.AutoTokenizer.from_pretrained("allenai/OLMo-2-1124-7B", local_files_only=True)
+        tok = transformers.AutoTokenizer.from_pretrained(OLMO_REPO, revision=OLMO_REV, local_files_only=True)
     except Exception:
         pytest.skip("OLMo-2 tokenizer not cached locally")
     torch.manual_seed(0)

@@ -22,8 +22,10 @@ app = modal.App("mirror-exp2")
 volume = modal.Volume.from_name("mirror-cache", create_if_missing=True)
 image = (
     modal.Image.debian_slim(python_version="3.12")
-    .pip_install("torch==2.15.0", "transformers==5.24.1", "datasets==5.2.0", "accelerate", "safetensors",
-                 "numpy", "scipy", "scikit-learn")
+    # numpy / scipy / scikit-learn / accelerate / safetensors were unpinned for the runs up to
+    # addendum 4 (resolved at image build on 2026-11-30); pinned from here on.
+    .pip_install("torch==2.15.0", "transformers==5.24.1", "datasets==5.2.0", "accelerate==1.16.0", "safetensors==0.8.0",
+                 "numpy==2.5.3", "scipy==1.18.1", "scikit-learn==1.9.1")
     .env({"HF_HOME": "/cache/hf", "HF_HUB_DISABLE_PROGRESS_BARS": "1", "TOKENIZERS_PARALLELISM": "false"})
     .add_local_python_source("mirror", "experiments")
 )
@@ -159,6 +161,17 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
         dest = os.path.join("results", "exp2", _name(model, smoke, dtype))
         os.makedirs(dest, exist_ok=True)
         for name, data in files.items():
+            if name.endswith(".json"):  # stamp the code version the analysis was launched from
+                import json
+                import subprocess
+                d = json.loads(data.decode("utf-8"))
+                try:
+                    sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+                    dirty = bool(subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip())
+                except Exception:
+                    sha, dirty = None, None
+                d.setdefault("config", {})["launch_git"] = {"sha": sha, "dirty": dirty}
+                data = json.dumps(d, indent=1, default=float).encode("utf-8")
             with open(os.path.join(dest, name), "wb") as f:
                 f.write(data)
         print("wrote", dest)

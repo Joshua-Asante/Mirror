@@ -1,9 +1,21 @@
-# Related work (verified 2026-11-30)
+# Related work (checked 2026-11-30)
 
 Each entry was opened at its primary source (arXiv abstract page, and full text where noted)
-by a separate checking agent. Findings are paraphrased from the papers; anything not opened is
+by an AI checking agent. No person has yet read each source against these summaries; do that
+before citing any claim below. Findings are paraphrased from the papers; anything not opened is
 not listed. This list started from an LLM-written literature summary, and the corrections to
 that summary are recorded at the end.
+
+## Models, data and prompt sources
+
+Checked against the arXiv API on 2026-12-01: title, first author and date.
+
+- **Hendrycks et al. (2021), "Measuring Massive Multitask Language Understanding"**,
+  arXiv:2009.03300. MMLU, the exp2 dataset.
+- **Qwen Team (2024), "Qwen2.5 Technical Report"**, arXiv:2412.15115. The Qwen2.5 models.
+- **Team OLMo (2024), "2 OLMo 2 Furious"**, arXiv:2501.00656. The OLMo-2-1124-7B models.
+- **Kadavath et al. (2022), "Language Models (Mostly) Know What They Know"**, arXiv:2207.05221.
+  It introduces P(IK) and P(True) self-evaluation, which exp2's `IK` and `V` prompts adapt.
 
 ## Closest to exp0 (is a calibrated report reading the model, or the input?)
 
