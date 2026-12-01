@@ -1,6 +1,11 @@
 # Exp2 results: LLM self-reports predict correctness across questions, but barely track it within one
 
-**Status.** All runs are complete. This document reports the corrected analysis (`v2`, addendum 4)
+**Authorship.** Designed, coded, run and written up by AI systems (Claude, Anthropic; code
+review by Codex, OpenAI), with decisions and approvals by Joshua Asante. No human outside the
+project has reviewed it. Details are under "How this was made" at the end.
+
+**Status.** All registered and follow-up runs are complete; the replication in addendum 5 is
+pending. This document reports the corrected analysis (`v2`, addendum 4)
 as primary and keeps every registered verdict on record beside it. Nothing here has been
 reviewed by anyone outside the project except the code review of PR #4.
 
@@ -10,6 +15,8 @@ reviewed by anyone outside the project except the code review of PR #4.
 - [Addendum 2](../../PREREG_exp2_addendum2.md): a positive control placed above the decision boundary.
 - [Addendum 3](../../PREREG_exp2_addendum3.md): cross-model observer; OLMo-2 replication; 7B in fp32.
 - [Addendum 4](../../PREREG_exp2_addendum4.md): two corrections from code review.
+- [Addendum 5](../../PREREG_exp2_addendum5.md): replication of OLMo-2-7B-Instruct's `IK` result on
+  fresh questions (pending).
 
 **Models.** Qwen2.5-1.5B and Qwen2.5-7B (Base and Instruct) are the registered models.
 OLMo-2-1124-7B (Base and Instruct) is a pre-registered follow-up.
@@ -38,29 +45,45 @@ Reports:
 
 ## Headline (corrected analysis)
 
+**Lead finding: before and after the answer.** Asked *before* answering ("Can you answer this
+question correctly?"), the models' self-report barely registers whether a perturbation of their
+internal state broke their answer. Asked *after*, to check a written answer ("Is the answer above
+correct?"), it does, modestly, in every model where it can be tested, across two model families.
+
+| | Before answering: `IK` | After, checking a written answer: `V_fix` |
+|---|---|---|
+| Within a question (matched-draw AUROC) | 0.50–0.53 in every model | 0.55–0.63; STATE-READING in all 5 testable models |
+| Survives matching draws on disruption at its own read position | no evidence of state-reading beyond disruption, except one unreplicated case (below) | yes: 0.53–0.60, every 95% interval above 0.5 |
+| Across questions (clean AUROC, 7B) | 0.56–0.67: weakly calibrated | 0.65–0.73 (`V_cons`, same prompt) |
+
+The one exception on the "before" side is OLMo-2-7B-Instruct, whose `IK` is formally classed
+STATE-READING at 0.532 on a boundary margin. A pre-registered replication on fresh questions is
+pending ([addendum 5](../../PREREG_exp2_addendum5.md)). The contrast above does not depend on its
+outcome: even if it replicates, the "before" report reaches at most about 0.53, against
+0.55–0.63 for the "after" report.
+
 ![Matched-draw AUROC by report, six models](figures/mda_by_report_v2.png)
 
-1. **Within a question, the answer-blind self-report carries almost nothing.** `IK` scores
-   0.50–0.53 in every model.
+1. **Before answering: the answer-blind self-report carries almost nothing within a question.**
+   `IK` scores 0.50–0.53 in every model.
    - At 1.5B it is not testable: it fails gate G2, because it doesn't predict correctness even
      across questions (clean AUROC 0.50–0.52).
    - In Qwen2.5-7B it is BLIND (Base), or INDETERMINATE at 0.515 (Instruct).
-   - In OLMo-2-7B it is INDETERMINATE at 0.527 (Base) and 0.532 (Instruct).
-   - The registered rule formally classes the OLMo-Instruct report STATE-READING. That rests on
-     a 0.002 move past the threshold and on the DM test alone, so we treat it as an
-     unreplicated boundary result and not as a finding (see "Fragile verdicts").
+   - In OLMo-2-7B it is INDETERMINATE at 0.527 (Base) and formally STATE-READING at 0.532
+     (Instruct). The latter rests on a 0.002 move past the threshold and on the DM test alone.
+     Its replication is pre-registered (see "Fragile verdicts").
 
    The same report predicts correctness *across* questions at 7B (clean AUROC 0.56–0.67). So it
    is calibrated across questions and near-blind within one.
-2. **Checking a written answer does track the perturbed state.** `V_fix` scores 0.57 at 1.5B,
-   0.62–0.63 at Qwen-7B and 0.55–0.59 at OLMo-7B.
+2. **After the answer: checking a written answer does track the perturbed state.** `V_fix`
+   scores 0.57 at 1.5B, 0.62–0.63 at Qwen-7B and 0.55–0.59 at OLMo-7B.
    - It is classed STATE-READING in every model where it is testable (five of six; 1.5B-Base
      fails G2).
    - It stays above chance on pairs matched for disruption at its own read position (0.53–0.60,
      every 95% interval above 0.5).
 3. **Softmax confidence tracks it about as well** (0.62–0.67). Like `V_fix`, it reads the
    perturbed answer computation directly.
-4. **Self-checking is mostly letter checking.** In every model, the perturbed model judging its
+4. **Secondary finding: self-checking is mostly letter checking.** In every model, the perturbed model judging its
    own letter (`V_cons`) does worse than the unperturbed model judging that same letter
    (`V_text`): by 0.06–0.08, and by 0.20 at Qwen-7B.
 5. **Linear probes on the residual stream are blind or nearly so** (0.49–0.52 at the report
@@ -96,7 +119,7 @@ class is not interpreted.
 | clean accuracy, n questions | 0.575, 957 | 0.580, 957 | 0.696, 573 | 0.698, 573 | 0.611, 573 | 0.578, 573 |
 
 \* Formally classed STATE-READING through the DM test alone (0.564); its disruption-matched
-MDA is 0.512 (INDETERMINATE). Treated as unreplicated and not interpreted; see "Fragile verdicts".
+MDA is 0.512 (INDETERMINATE). Replication pre-registered (addendum 5); see "Fragile verdicts".
 
 Intervals and every secondary statistic are in `*/metrics_v2.json`.
 
@@ -144,13 +167,14 @@ labels.
 - **Qwen-7B-Instruct `IK`, registered "BLIND".** The BLIND rule needs the 90% interval to lie
   inside [0.47, 0.53]. Its upper end is 0.5297, so the label holds under only 14 of 30 bootstrap
   seeds. The estimate is 0.513–0.515 in every variant and precision.
-- **OLMo-2-7B-Instruct `IK`, v2 "STATE-READING" (O1 flip). Demoted: not interpreted.**
+- **OLMo-2-7B-Instruct `IK`, v2 "STATE-READING" (O1 flip). Replication pre-registered
+  ([addendum 5](../../PREREG_exp2_addendum5.md)); not interpreted until then.**
   - Removing 27 questions moved MDA from 0.530 to 0.532, past the 0.53 bar. The class then
     follows from its DM test (0.564, SIGNAL), not from disruption matching (0.512).
   - It is a single model and a single unregistered DM hit, among dozens of cells, and DM is an
     imperfect control (next item).
-  - The O1 verdict is reported as scored. The result is not counted as evidence that any
-    answer-blind self-report reads its state.
+  - The O1 verdict is reported as scored. Until the replication on 1,000 fresh questions is in,
+    the result is not counted as evidence that any answer-blind self-report reads its state.
 - **S3 flip.** Qwen-7B-Base's clean report-position probe (0.519) lies inside the random band by
   0.0002 under excl, and 0.002 outside it as registered.
 - **The DM test does not fully control for disruption.** `neg_KL`, a pure measure of how far
@@ -220,10 +244,10 @@ estimate; no fp32 check was run for OLMo-7B-Base.
   what had been seen. The `v2` analysis corrects two errors found in review; the registered
   verdicts are kept above.
 
-## Next steps (none are pre-registered yet)
+## Next steps (only the first is pre-registered)
 
-- A pre-registered replication of OLMo-2-7B-Instruct's `IK` result, if it is ever to be
-  interpreted. It is demoted here, and not planned.
+- The pre-registered replication of OLMo-2-7B-Instruct's `IK` result on fresh questions
+  (addendum 5): committed, not yet run.
 - Separating `V_fix` from the perturbed model's surprise at the written letter. This needs the
   per-row letter probabilities from the stored activations, which are on the Modal volume, not
   in git.
@@ -268,6 +292,28 @@ identical to the ones in this branch.
 See [`REPRODUCE.md`](../../REPRODUCE.md) for every command, from extraction to scorecards and
 figures. The scorecards and comparisons regenerate byte-identically from the committed
 per-question outputs.
+
+## How this was made
+
+This project was designed, coded, run and written up by AI systems. Joshua Asante, who owns the
+repository, started it, made the decisions and approved every spend.
+
+| Part | Done by |
+|---|---|
+| Original question, README and exp0 pre-registration (2026-10-16); the first exp0 run ([PR #1](https://github.com/Joshua-Asante/Mirror/pull/1)) | Claude (Anthropic), in an earlier Claude Code session |
+| Sweep runner ([PR #3](https://github.com/Joshua-Asante/Mirror/pull/3)) | Prepared by Claude as a handoff to Codex (OpenAI) |
+| exp0 replication, exp1 and exp2 ([PR #4](https://github.com/Joshua-Asante/Mirror/pull/4)): design, code, pre-registrations and addenda, analysis, figures and write-ups | Claude, in a Claude Code cloud session. Sub-agents of that session drafted and critiqued the exp2 design options and checked the cited papers. |
+| Launching every exp2 GPU run on Modal; the Windows and Modal test runs; a pre-publication audit | A separate Claude Code session on Joshua's computer |
+| Code review of PR #4 | Codex (OpenAI), posted under Joshua's GitHub account |
+| Outside reviews of the exp2 write-up that prompted addendum 3 | Gemini (Google), pasted in by Joshua |
+| Choosing to start the project and how much freedom to give; approving every GPU spend; choosing the licence, venue, lead finding and whether to replicate; relaying reviews | Joshua Asante |
+
+- No human outside the project has reviewed the code, data or conclusions.
+- Citations and the summaries in `RELATED_WORK.md` were checked against primary sources by AI
+  agents, not yet by a person.
+- Each pre-registration says who wrote it. `PREREG_exp0.md` was written by Claude.
+- PR comments ending "Generated by Claude Code" were written by Claude, even where they appear
+  under Joshua's GitHub account.
 
 ## References
 
