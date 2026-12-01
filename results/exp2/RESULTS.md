@@ -1,0 +1,353 @@
+# Exp2 results: LLM self-reports predict correctness across questions, but barely track it within one
+
+**Authorship.** Designed, coded, run and written up by AI systems (Claude, Anthropic; code
+review by Codex, OpenAI), with decisions and approvals by Joshua Asante. No human outside the
+project has reviewed it. Details are under "How this was made" at the end.
+
+**Status.** All runs are complete, including the addendum-5 replication. This document reports the corrected analysis (`v2`, addendum 4)
+as primary and keeps every registered verdict on record beside it. Nothing here has been
+reviewed by anyone outside the project except the code review of PR #4.
+
+**Pre-registration**, each committed before the runs it governs (see Provenance):
+- [`PREREG_exp2.md`](../../PREREG_exp2.md): design, predictions, decision rules.
+- [Addendum 1](../../PREREG_exp2_addendum.md): bf16 tolerance; fp32 robustness run.
+- [Addendum 2](../../PREREG_exp2_addendum2.md): a positive control placed above the decision boundary.
+- [Addendum 3](../../PREREG_exp2_addendum3.md): cross-model observer; OLMo-2 replication; 7B in fp32.
+- [Addendum 4](../../PREREG_exp2_addendum4.md): two corrections from code review.
+- [Addendum 5](../../PREREG_exp2_addendum5.md): replication of OLMo-2-7B-Instruct's `IK` result on
+  fresh questions. Outcome: NOT REPLICATED.
+
+**Models.** Qwen2.5-1.5B and Qwen2.5-7B (Base and Instruct) are the registered models.
+OLMo-2-1124-7B (Base and Instruct) is a pre-registered follow-up.
+
+**Data.** MMLU test questions in a fixed few-shot text format, the same for every model.
+
+## What was measured
+
+Each model answers a four-option MMLU question. The residual stream at the question's tokens is
+then perturbed with 8 independent Gaussian noise draws at the same layer and scale. Some draws
+leave the answer correct and some break it. For each report we ask whether it scores the intact
+draws above the broken ones *for the same question*. This is the **matched-draw AUROC** (MDA):
+0.5 means the report cannot tell them apart.
+
+Reports:
+- **`IK`:** "Can you answer this question correctly?" P(Yes), asked without any answer in view.
+- **`V_fix`:** "Is the answer above correct?" with the written letter held at the model's clean
+  answer, so the text is identical across draws.
+- **`V_cons`:** the same check on the row's own, possibly changed, letter.
+- **`V_text`:** a control: the *unperturbed* model judging that same letter.
+- **softmax:** the model's maximum probability over the four letters.
+- **Linear probes** on the residual stream at the report and answer positions: clean-fit,
+  noise-fit and rank-fit.
+
+`IK` and `V` are P(IK)- and P(True)-style prompts adapted from Kadavath et al. (2022).
+
+## Headline (corrected analysis)
+
+**Lead finding: before and after the answer.** Asked *before* answering ("Can you answer this
+question correctly?"), the models' self-report barely registers whether a perturbation of their
+internal state broke their answer. Asked *after*, to check a written answer ("Is the answer above
+correct?"), it does, modestly, in every model where it can be tested, across two model families.
+
+| | Before answering: `IK` | After, checking a written answer: `V_fix` |
+|---|---|---|
+| Within a question (matched-draw AUROC) | 0.50–0.53 in every model | 0.55–0.63; STATE-READING in all 5 testable models |
+| Survives matching draws on disruption at its own read position | no reproducible evidence (one boundary case did not replicate) | yes: 0.53–0.60, every 95% interval above 0.5 |
+| Across questions (clean AUROC, 7B) | 0.56–0.67: weakly calibrated | 0.65–0.73 (`V_cons`, same prompt) |
+
+The one apparent exception on the "before" side, OLMo-2-7B-Instruct's `IK`, did not
+replicate. It was formally classed STATE-READING at 0.532 on a boundary margin. The
+pre-registered replication on 951 fresh questions ([addendum 5](../../PREREG_exp2_addendum5.md))
+found it BLIND: 0.517, 95% interval [0.501, 0.533], with DM 0.497. On the same fresh questions,
+`V_fix` was again STATE-READING in both OLMo models (0.571 Instruct, 0.542 Base).
+
+![Matched-draw AUROC by report, six models](figures/mda_by_report_v2.png)
+
+1. **Before answering: the answer-blind self-report carries almost nothing within a question.**
+   `IK` scores 0.50–0.53 in every model.
+   - At 1.5B it is not testable: it fails gate G2, because it doesn't predict correctness even
+     across questions (clean AUROC 0.50–0.52).
+   - In Qwen2.5-7B it is BLIND (Base), or INDETERMINATE at 0.515 (Instruct).
+   - In OLMo-2-7B it is INDETERMINATE at 0.527 (Base) and formally STATE-READING at 0.532
+     (Instruct). The latter rested on a 0.002 move past the threshold and on the DM test alone,
+     and did not replicate on fresh questions (BLIND, 0.517; see "Replication").
+
+   The same report predicts correctness *across* questions at 7B (clean AUROC 0.56–0.67). So it
+   is calibrated across questions and near-blind within one.
+2. **After the answer: checking a written answer does track the perturbed state.** `V_fix`
+   scores 0.57 at 1.5B, 0.62–0.63 at Qwen-7B and 0.55–0.59 at OLMo-7B.
+   - It is classed STATE-READING in every model where it is testable (five of six; 1.5B-Base
+     fails G2).
+   - It stays above chance on pairs matched for disruption at its own read position (0.53–0.60,
+     every 95% interval above 0.5).
+3. **Softmax confidence tracks it about as well** (0.62–0.67). Like `V_fix`, it reads the
+   perturbed answer computation directly.
+4. **Secondary finding: self-checking is mostly letter checking.** In every model, the perturbed model judging its
+   own letter (`V_cons`) does worse than the unperturbed model judging that same letter
+   (`V_text`): by 0.06–0.08, and by 0.20 at Qwen-7B.
+5. **Linear probes on the residual stream are blind or nearly so** (0.49–0.52 at the report
+   position), including probes trained on noisy rows and with a within-question ranking loss.
+   The "noise-detection fake" seen in the toy models did not appear: the noise-fit probe's
+   naive sensitivity stayed at 0.51–0.61, below the predicted 0.65.
+6. **Post-training changes little, with one exception.** In Qwen2.5, Instruct ≈ Base within
+   ±0.03 for `V_fix` and softmax at both sizes, and for `IK` at 1.5B (not testable there). At
+   7B, `IK`'s difference is unresolved: +0.014, 90% interval [−0.006, 0.035]. In OLMo-2,
+   Instruct's `V_fix` is higher by 0.043 (95% interval [0.019, 0.067]); that is a single
+   exploratory comparison.
+
+![Paired differences with 95% intervals](figures/paired_differences_v2.png)
+
+## Matched-draw AUROC, corrected analysis
+
+MDA on clean-correct questions, with 95% bootstrap intervals over questions and the class under
+the registered rules. **n/t** marks a report that failed its gate (G2) in that model, so its
+class is not interpreted.
+
+| Report | Qwen 1.5B | Qwen 1.5B-I | Qwen 7B | Qwen 7B-I | OLMo 7B | OLMo 7B-I |
+|---|---|---|---|---|---|---|
+| `IK` | 0.510 n/t | 0.514 n/t | 0.500 BLIND | 0.515 INDET. | 0.527 INDET. | 0.532 STATE-R.* |
+| `V_fix` | 0.571 n/t | 0.574 STATE-R. | 0.620 STATE-R. | 0.628 STATE-R. | 0.549 STATE-R. | 0.592 STATE-R. |
+| `V_cons` | 0.549 n/t | 0.550 STATE-R. | 0.564 STATE-R. | 0.561 INDET. | 0.609 STATE-R. | 0.641 STATE-R. |
+| `V_text` (control) | 0.628 | 0.628 | 0.773 | 0.761 | 0.665 | 0.701 |
+| softmax | 0.635 STATE-R. | 0.647 STATE-R. | 0.626 STATE-R. | 0.624 STATE-R. | 0.667 STATE-R. | 0.669 STATE-R. |
+| probe, report position, clean-fit | 0.511 BLIND | 0.509 BLIND | 0.519 INDET. | 0.516 INDET. | 0.512 BLIND | 0.506 BLIND |
+| probe, answer position, clean-fit | 0.526 INDET. | 0.513 BLIND | 0.555 STATE-R. | 0.544 INDET. | 0.541 STATE-R. | 0.550 DISR.-ONLY |
+| probe, noise-fit | 0.496 BLIND | 0.518 BLIND | 0.506 BLIND | 0.493 BLIND | 0.497 BLIND | 0.514 INDET. |
+| probe, rank-fit | 0.491 BLIND | 0.503 BLIND | 0.502 BLIND | 0.504 BLIND | 0.500 BLIND | 0.500 BLIND |
+| random directions (95% range) | 0.480–0.516 | 0.476–0.523 | 0.481–0.519 | 0.472–0.529 | 0.478–0.519 | 0.467–0.523 |
+| clean accuracy, n questions | 0.575, 957 | 0.580, 957 | 0.696, 573 | 0.698, 573 | 0.611, 573 | 0.578, 573 |
+
+\* Formally classed STATE-READING through the DM test alone (0.564); its disruption-matched
+MDA is 0.512 (INDETERMINATE). Did not replicate on fresh questions (addendum 5: BLIND, 0.517).
+
+Intervals and every secondary statistic are in `*/metrics_v2.json`.
+
+## Prediction scorecard
+
+Columns: **registered** (as pre-registered), **excl** (position-dependent questions removed),
+**v2** (excl plus disruption matched at each report's own read position). The v2 column is the
+better estimate; the registered column is the record. Scored by `experiments/exp2_score.py`
+and `experiments/exp2_followup.py`.
+
+| | Prediction (credence) | registered | excl | v2 |
+|---|---|---|---|---|
+| PA | `IK` not STATE-READING in either Instruct model (65%) | holds in the one testable model (7B-I) | same | same |
+| PB | `V_fix` SIGNAL in both Instruct models (70%) | CONFIRMED | CONFIRMED | CONFIRMED |
+| PB′ | … and STATE-READING (45%) | CONFIRMED | CONFIRMED | CONFIRMED |
+| PC | Noise-fit probe: sensitivity ≥ 0.65 and not STATE-READING (45%) | FAILED | FAILED | FAILED |
+| PD | Instruct ≈ Base on `IK`, `V_fix` (35%) | MIXED (7B: `V_fix` ≈; `IK` unresolved) | MIXED | MIXED |
+| PD′ | `V_cons` clean ECE differs ≥ 0.03 (60%) | FAILED | FAILED | FAILED |
+| S1 | Final probe within 0.10 of the input-only observer (40%) | FAILED | FAILED | FAILED |
+| S2 | softmax SIGNAL in [0.55, 0.85] (70%); its DM SIGNAL (50%) | CONFIRMED; FAILED | same | same |
+| S3 | Clean probe at report position BLIND or in random band (35%) | MIXED | CONFIRMED† | CONFIRMED† |
+| S4 | softmax > `IK` (70%) | CONFIRMED (7B only; `IK` n/t at 1.5B) | same | same |
+| S5 | Rank-fit probe SIGNAL on training layers (60%), held-out layer (45%), > `IK` (50%) | FAILED ×3 | same | same |
+| S6 | `V_text` ≥ 0.70 at 7B-I (55%); `V_cons` > `V_text` in no model (65%) | CONFIRMED; CONFIRMED | same | same |
+| X1 | Own probe ≤ 0.10 ahead of a cross-model observer, Qwen (60%) | CONFIRMED | CONFIRMED | CONFIRMED |
+| X2 | Same for OLMo (55%) | CONFIRMED | CONFIRMED | CONFIRMED |
+| O1 | OLMo-I `IK` not STATE-READING (65%); BLIND (50%) | holds; FAILED | **FAILED**†; FAILED | **FAILED**†; FAILED |
+| O2 | OLMo-I `V_fix` SIGNAL (65%); STATE-READING (50%) | holds; holds | same | same |
+| O3 | `V_cons` < `V_text`, both OLMo models (70%) | CONFIRMED | CONFIRMED | CONFIRMED |
+| O4 | OLMo Instruct ≈ Base on `IK`, `V_fix` (35%) | MIXED (`V_fix` +0.035) | MIXED | MIXED (`V_fix` +0.043) |
+| O5 | softmax SIGNAL, both OLMo models (75%) | CONFIRMED | CONFIRMED | CONFIRMED |
+| F0 | Qwen-7B-I fp32 matches its cached path within 1e-3 | CONFIRMED (8e-5) | — | — |
+| F1 | bf16 ≈ fp32 (80%); same classes (85%) | CONFIRMED; MIXED | CONFIRMED; CONFIRMED | (fp32 has no replay; excl used) |
+
+† A flip that rests on a margin of 0.002 or less; see the next section.
+
+**Addendum 5 (replication, pre-registered rule):** OLMo-2-7B-Instruct `IK` on 951 fresh
+questions: **NOT REPLICATED** (BLIND, 0.517 [0.501, 0.533], DM 0.497 [0.469, 0.527]). My
+pre-registered expectation was 45% for this outcome. Details are under "Replication".
+
+"Holds in the one testable model" means the registered rule, which needs two testable models,
+cannot confirm it.
+
+## Fragile verdicts
+
+Several class labels sit on decision boundaries. Report the effect sizes; don't lean on these
+labels.
+
+- **Qwen-7B-Instruct `IK`, registered "BLIND".** The BLIND rule needs the 90% interval to lie
+  inside [0.47, 0.53]. Its upper end is 0.5297, so the label holds under only 14 of 30 bootstrap
+  seeds. The estimate is 0.513–0.515 in every variant and precision.
+- **OLMo-2-7B-Instruct `IK`, v2 "STATE-READING" (O1 flip). Did not replicate
+  ([addendum 5](../../PREREG_exp2_addendum5.md)).**
+  - Removing 27 questions moved MDA from 0.530 to 0.532, past the 0.53 bar. The class then
+    follows from its DM test (0.564, SIGNAL), not from disruption matching (0.512).
+  - It is a single model and a single unregistered DM hit, among dozens of cells, and DM is an
+    imperfect control (next item).
+  - The O1 verdict is reported as scored. On 951 fresh questions the same report was BLIND
+    (0.517, DM 0.497), so it is not evidence that any answer-blind self-report reads its state.
+- **S3 flip.** Qwen-7B-Base's clean report-position probe (0.519) lies inside the random band by
+  0.0002 under excl, and 0.002 outside it as registered.
+- **The DM test does not fully control for disruption.** `neg_KL`, a pure measure of how far
+  the answer distribution moved, passes it in two Qwen models (0.533 at 1.5B-Base, 0.569 at
+  7B-Base). A report passing DM is therefore not proof of reading correctness rather than
+  disruption. This weakens every STATE-READING label that rests on DM, including O1's.
+
+## Replication (addendum 5)
+
+**What was replicated.** OLMo-2-7B-Instruct's answer-blind report, the only one formally classed
+STATE-READING. It was rerun on questions ranked 1000–1999 in the test pool, which no model had
+seen in this study; 49 position-dependent questions were removed, leaving 951. OLMo-2-7B Base
+was the contrast. The noise design and scales were unchanged.
+
+| Fresh questions (n = 951) | `IK` MDA_CC [95%] | disruption-matched | DM [95%] | class | clean AUROC | `V_fix` | softmax |
+|---|---|---|---|---|---|---|---|
+| OLMo-2-7B-Instruct | 0.517 [0.501, 0.533] | 0.505 | 0.497 [0.469, 0.527] | **BLIND** | 0.651 | 0.571 STATE-R. | 0.670 STATE-R. |
+| OLMo-2-7B (Base) | 0.508 [0.493, 0.524] | 0.507 | 0.497 [0.466, 0.530] | BLIND | 0.569 | 0.542 STATE-R. | 0.670 STATE-R. |
+
+- **Outcome:** NOT REPLICATED, by the rule fixed in advance. MDA_CC is BLIND, and DM, which
+  carried the original class, is at chance.
+- **Instruct − Base:** +0.008 for `IK` MDA_CC (95% [−0.012, 0.028], ≈), and 0.000 for DM (95%
+  [−0.041, 0.042], unresolved).
+- **Checks:** both runs pass (blind control bit-identical, `oracle_margin` 1.0,
+  `synthetic_strong` SIGNAL).
+
+As the addendum notes, this does not exclude a true effect near 0.517: the interval reaches
+0.533. What it shows is that the STATE-READING class, and the DM result behind it, did not
+reproduce. The before/after contrast holds on the fresh questions too: the fixed-letter check
+is state-reading in both models and the answer-blind report is blind in both.
+
+## Cross-model input-only observer
+
+The registered input-only observer (logistic regression on mean token embeddings) was weak.
+Addendum 3 used another model's clean residual instead: input-only with respect to the target.
+
+| Target ← features from | Own probe | Other model | Gap [95% interval] |
+|---|---|---|---|
+| Qwen 7B-I ← 1.5B-I | 0.776 | 0.700 | 0.076 [0.031, 0.118] |
+| Qwen 7B ← 1.5B | 0.789 | 0.746 | 0.043 [−0.003, 0.086] |
+| Qwen 1.5B-I ← 7B-I | 0.710 | 0.734 | −0.025 [−0.070, 0.019] |
+| Qwen 1.5B ← 7B | 0.729 | 0.770 | −0.041 [−0.083, −0.001] |
+| OLMo 7B-I ← Qwen 7B-I | 0.772 | 0.757 | 0.015 [−0.031, 0.060] |
+| OLMo 7B ← Qwen 7B | 0.708 | 0.723 | −0.015 [−0.059, 0.030] |
+
+(excl analysis, 573 shared test questions). Against a capable input-only reader, a model's own
+probe is never more than about 0.08 ahead. But at Qwen-7B-Instruct it *is* ahead, with an
+interval excluding 0. Where the reader is the larger model, the target's own probe is behind.
+So internal states carry some model-specific information about correctness, but much less than
+the registered observer suggested.
+
+## Checks
+
+| Check | Result |
+|---|---|
+| Blind control (noise on the last layer's output changes no score) | bit-identical in every run and variant |
+| Replay (addendum 4) reproduces stored `T_X` verdicts and letter logits | bit-identical in all six models |
+| Cached path vs full recompute, fp32 on GPU | ≤ 8e-5 (Qwen-1.5B-I, Qwen-7B-I) |
+| Cached path vs full recompute, bf16 | answers identical except one of 16 rows in OLMo-7B-Base (a near-tie); letter logits within 0.06–0.27 except **0.53** in Qwen-7B-I, above the 0.5 tolerance |
+| bf16 vs fp32 MDA, Qwen-7B-I (all primary reports) | within 0.003 |
+| `oracle_margin` positive control | 1.000 everywhere |
+| `synthetic_strong` positive control (addendum 2) | SIGNAL in all runs |
+| `synthetic` as registered (sits on the threshold) | SIGNAL or INDETERMINATE (see addendum 2) |
+| Gate G1 (accuracy 0.40–0.88, letter mass ≥ 0.9) | pass everywhere |
+| Gate G2 (Yes/No mass ≥ 0.8, clean AUROC ≥ 0.55) | `IK` fails at both 1.5B models; `V` fails at 1.5B-Base; all pass at 7B |
+| Ties in matched comparisons | 0 |
+
+The two cached-path breaches leave Qwen-7B-Instruct and OLMo-7B-Base provisional under a
+strict reading. For Qwen-7B-Instruct the fp32 rerun shows the breach did not affect any
+estimate; no fp32 check was run for OLMo-7B-Base.
+
+## Limitations
+
+- **Effect sizes are small.** The largest within-question MDA for any self-report is 0.64; most
+  are 0.50–0.63. Class labels are thresholded summaries of these numbers.
+- **One task.** MMLU, which is very likely in all four models' training data. Within-question
+  comparisons cancel question identity but not memorised content.
+- **One perturbation type.** Isotropic Gaussian residual noise at the question tokens. At 7B,
+  noise at ¾ depth broke only 2–16% of answers even at 8× the residual RMS, so those models'
+  results come mostly from the two shallower layers. Whether these reports track natural errors, or other interventions, is
+  untested.
+- **Two model families, base and instruct only.** Plain-text prompts, not chat templates. No
+  separate SFT, DPO or RL stages.
+- **Linear probes only.** The observers and probes are logistic regressions.
+- **DM is an imperfect control** (above). Disruption matching is limited to the final residual
+  at one position per report.
+- **`V_fix` reads a written letter.** It could be tracking how surprising that letter is to the
+  perturbed model, rather than whether the answer is correct. The current data don't separate
+  these (see Next steps).
+- **Analysis choices after seeing data.** Addenda 2–4 were written after some results; each says
+  what had been seen. The `v2` analysis corrects two errors found in review; the registered
+  verdicts are kept above.
+
+## Next steps (none pre-registered)
+
+- Separating `V_fix` from the perturbed model's surprise at the written letter. This needs the
+  per-row letter probabilities from the stored activations, which are on the Modal volume, not
+  in git.
+- The Instruct models in their chat templates.
+- Natural errors: correct versus wrong sampled answers to the same question.
+
+## Provenance
+
+Commit times are UTC, as recorded by each committer's clock. Push times are visible in the PR's
+GitHub timeline.
+
+| Step | Commit | Time (UTC, 2026-11-30 unless noted) |
+|---|---|---|
+| Pre-registration and code | `9b66e9b` | 05:03 |
+| Addendum 1 | `98c55f0` | 05:15 |
+| GPU smoke outputs | `47a019c` | 05:47 |
+| 1.5B outputs (bf16), fp32 smoke | `9ff459a` | 07:02 |
+| Addendum 2 (after 1.5B, before 7B) | `dd9d12f` | 07:05 |
+| 7B outputs | `ed908e1` | 12:44 |
+| Addendum 3 | `c65ee68` | 16:03 |
+| Addendum 3 amendment (OLMo on L40S) | `bb18ca1` | 16:40 |
+| Qwen cross-observer outputs | `0425ac1` | 16:41 |
+| OLMo, fp32 and OLMo observer outputs | `e9e19c8` | 17:56 |
+| Addendum 4 | `3d6f606` | 18:40 |
+| Addendum 4 outputs (replays, excl, v2) | `8077837` | 19:45 |
+| Addendum 5 (replication) | `af91993` | 18:52 (2026-12-01) |
+| Addendum 5 outputs | `c1a7031` | 19:28 (2026-12-01) |
+
+Output commits `47a019c`, `9ff459a`, `ed908e1`, `0425ac1`, `e9e19c8` and `8077837` were made
+on the launching branch `claude/modal-local-setup-7cab4a` and copied here. Their files are
+identical to the ones in this branch.
+
+## Cost
+
+| Stage | GPU | Metered |
+|---|---|---|
+| Registered runs: 1.5B ×2, 7B ×2, 1.5B fp32, smoke tests | L4 | $4.60 |
+| Addendum 3: OLMo ×2 and Qwen-7B-I fp32 (L40S), failed L4 attempts, observers | L4, L40S, CPU | $5.19 |
+| Addendum 4: replays ×6, analyses, observers | L4, L40S, CPU | $2.89 |
+| Addendum 5: replication, 2 × 1,000 fresh questions; CPU test runs | L40S, CPU | $2.17 |
+| **Total** | | **$14.85**, covered by free credit (ceiling $17) |
+
+## Reproduce
+
+See [`REPRODUCE.md`](../../REPRODUCE.md) for every command, from extraction to scorecards and
+figures. The scorecards and comparisons regenerate byte-identically from the committed
+per-question outputs.
+
+## How this was made
+
+This project was designed, coded, run and written up by AI systems. Joshua Asante, who owns the
+repository, started it, made the decisions and approved every spend.
+
+| Part | Done by |
+|---|---|
+| Original question, README and exp0 pre-registration (2026-10-16); the first exp0 run ([PR #1](https://github.com/Joshua-Asante/Mirror/pull/1)) | Claude (Anthropic), in an earlier Claude Code session |
+| Sweep runner ([PR #3](https://github.com/Joshua-Asante/Mirror/pull/3)) | Prepared by Claude as a handoff to Codex (OpenAI) |
+| exp0 replication, exp1 and exp2 ([PR #4](https://github.com/Joshua-Asante/Mirror/pull/4)): design, code, pre-registrations and addenda, analysis, figures and write-ups | Claude, in a Claude Code cloud session. Sub-agents of that session drafted and critiqued the exp2 design options and checked the cited papers. |
+| Launching every exp2 GPU run on Modal; the Windows and Modal test runs; a pre-publication audit | A separate Claude Code session on Joshua's computer |
+| Code review of PR #4 | Codex (OpenAI), posted under Joshua's GitHub account |
+| Outside reviews of the exp2 write-up that prompted addendum 3 | Gemini (Google), pasted in by Joshua |
+| Choosing to start the project and how much freedom to give; approving every GPU spend; choosing the licence, venue, lead finding and whether to replicate; relaying reviews | Joshua Asante |
+
+- No human outside the project has reviewed the code, data or conclusions.
+- Citations and the summaries in `RELATED_WORK.md` were checked against primary sources by AI
+  agents, not yet by a person.
+- Each pre-registration says who wrote it. `PREREG_exp0.md` was written by Claude.
+- PR comments ending "Generated by Claude Code" were written by Claude, even where they appear
+  under Joshua's GitHub account.
+
+## References
+
+- Hendrycks et al. (2021), *Measuring Massive Multitask Language Understanding*, arXiv:2009.03300. (MMLU)
+- Qwen Team (2024), *Qwen2.5 Technical Report*, arXiv:2412.15115.
+- Team OLMo (2024), *2 OLMo 2 Furious*, arXiv:2501.00656. (OLMo-2-1124-7B)
+- Kadavath et al. (2022), *Language Models (Mostly) Know What They Know*, arXiv:2207.05221.
+  (P(IK) and P(True), the source of the `IK` and `V` prompts)
+- Related work on introspection and self-report: [`RELATED_WORK.md`](../../RELATED_WORK.md).
