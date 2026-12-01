@@ -47,3 +47,7 @@ Prior work, checked against primary sources by AI agents (not yet by a person): 
 
 Code: `mirror/` (task, a hand-written transformer with residual-stream hooks, reports,
 interventions, metrics) and `experiments/` (one runner per experiment, plus figures).
+
+## License
+
+MIT; see [LICENSE](LICENSE).

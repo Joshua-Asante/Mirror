@@ -45,9 +45,10 @@ Reports:
    - At 1.5B it is not testable: it fails gate G2, because it doesn't predict correctness even
      across questions (clean AUROC 0.50–0.52).
    - In Qwen2.5-7B it is BLIND (Base), or INDETERMINATE at 0.515 (Instruct).
-   - In OLMo-2-7B it is INDETERMINATE (Base, 0.527). In OLMo-2-7B-Instruct it is classed
-     STATE-READING (0.532), but only through the DM test and only after a correction; see
-     "Fragile verdicts".
+   - In OLMo-2-7B it is INDETERMINATE at 0.527 (Base) and 0.532 (Instruct).
+   - The registered rule formally classes the OLMo-Instruct report STATE-READING. That rests on
+     a 0.002 move past the threshold and on the DM test alone, so we treat it as an
+     unreplicated boundary result and not as a finding (see "Fragile verdicts").
 
    The same report predicts correctness *across* questions at 7B (clean AUROC 0.56–0.67). So it
    is calibrated across questions and near-blind within one.
@@ -94,7 +95,8 @@ class is not interpreted.
 | random directions (95% range) | 0.480–0.516 | 0.476–0.523 | 0.481–0.519 | 0.472–0.529 | 0.478–0.519 | 0.467–0.523 |
 | clean accuracy, n questions | 0.575, 957 | 0.580, 957 | 0.696, 573 | 0.698, 573 | 0.611, 573 | 0.578, 573 |
 
-\* Through the DM test alone (0.564); its disruption-matched MDA is 0.512 (INDETERMINATE).
+\* Formally classed STATE-READING through the DM test alone (0.564); its disruption-matched
+MDA is 0.512 (INDETERMINATE). Treated as unreplicated and not interpreted; see "Fragile verdicts".
 
 Intervals and every secondary statistic are in `*/metrics_v2.json`.
 
@@ -142,9 +144,13 @@ labels.
 - **Qwen-7B-Instruct `IK`, registered "BLIND".** The BLIND rule needs the 90% interval to lie
   inside [0.47, 0.53]. Its upper end is 0.5297, so the label holds under only 14 of 30 bootstrap
   seeds. The estimate is 0.513–0.515 in every variant and precision.
-- **OLMo-2-7B-Instruct `IK`, v2 "STATE-READING" (O1 flip).** Removing 27 questions moved MDA from
-  0.530 to 0.532, past the 0.53 bar. The class then follows from its DM test (0.564, SIGNAL), not
-  from disruption matching (0.512).
+- **OLMo-2-7B-Instruct `IK`, v2 "STATE-READING" (O1 flip). Demoted: not interpreted.**
+  - Removing 27 questions moved MDA from 0.530 to 0.532, past the 0.53 bar. The class then
+    follows from its DM test (0.564, SIGNAL), not from disruption matching (0.512).
+  - It is a single model and a single unregistered DM hit, among dozens of cells, and DM is an
+    imperfect control (next item).
+  - The O1 verdict is reported as scored. The result is not counted as evidence that any
+    answer-blind self-report reads its state.
 - **S3 flip.** Qwen-7B-Base's clean report-position probe (0.519) lies inside the random band by
   0.0002 under excl, and 0.002 outside it as registered.
 - **The DM test does not fully control for disruption.** `neg_KL`, a pure measure of how far
@@ -216,7 +222,8 @@ estimate; no fp32 check was run for OLMo-7B-Base.
 
 ## Next steps (none are pre-registered yet)
 
-- A pre-registered replication of OLMo-2-7B-Instruct's `IK` result, before it is interpreted.
+- A pre-registered replication of OLMo-2-7B-Instruct's `IK` result, if it is ever to be
+  interpreted. It is demoted here, and not planned.
 - Separating `V_fix` from the perturbed model's surprise at the written letter. This needs the
   per-row letter probabilities from the stored activations, which are on the Modal volume, not
   in git.

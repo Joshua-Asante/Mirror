@@ -164,5 +164,12 @@ def test_want_delta_is_zero_for_clean_and_blind_rows(runner):
     res = runner.run_item(ids, noise, 3, ["A", "B", "C", "D"], want_delta=True)
     for k in ("letters", "T_A", "T_D"):
         assert np.array_equal(plain[k], res[k]), k   # recording disruption does not change the scores
+    # same batch shape, clean duplicate in the blind row's position: separates the intervention's
+    # effect (none) from row-position rounding, which some CPU builds show (~5e-8)
+    rows_d = [None, (2, 1.0, 0, "t"), None]
+    dup = runner.run_item(ids, llm.make_noise(ITEM.id, rows_d, L, runner.d, 1), 3, ["A", "B", "C", "D"], want_delta=True)
     for k in ("delta_A", "delta_T_A", "delta_T_C"):
-        assert res[k][0] == 0.0 and res[k][2] == 0.0 and res[k][1] > 0, k
+        assert res[k][0] == 0.0, k                     # the clean row against itself is exactly 0
+        assert res[k][2] == dup[k][2], k               # blind row == clean duplicate in the same position
+        assert res[k][2] < 1e-5, k                     # and both are rounding-sized
+        assert res[k][1] > 1e-3, k                     # the noised row is clearly disrupted
