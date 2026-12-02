@@ -58,7 +58,7 @@ The model's output confidence (max softmax over the four letters) does about as 
 on the residual stream at the report position were blind (0.49–0.52), including probes trained
 on noisy examples and with a within-question ranking loss.
 
-![Matched-draw AUROC by report](https://github.com/Joshua-Asante/Mirror/raw/claude/magical-ptolemy-hhcs52/results/exp2/figures/mda_by_report_v2.png)
+![Matched-draw AUROC by report](https://github.com/Joshua-Asante/Mirror/raw/exp2-v1/results/exp2/figures/mda_by_report_v2.png)
 
 ## Secondary finding: self-checking is mostly letter checking
 
