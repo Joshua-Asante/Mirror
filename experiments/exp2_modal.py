@@ -5,6 +5,7 @@
     modal run experiments/exp2_modal.py --model qwen1.5b-instruct --dtype float32   # fp32 robustness run
     modal run experiments/exp2_modal.py --model qwen7b-instruct --dtype float32 --gpu L40S   # 7B fp32 (addendum 3)
     modal run experiments/exp2_modal.py --observer-pairs qwen7b-instruct:qwen1.5b-instruct   # -> cross_observer_qwen.json
+    modal run experiments/exp2_modal.py --pcmatch all                                        # addendum 6 -> pc_matched.json
 
 Stages: download (CPU) -> extract (one L4 GPU, chunked and resumable) -> analyze (CPU).
 Weights, datasets and per-chunk activations live on the Volume `mirror-cache`; only the compact
@@ -121,10 +122,27 @@ def observer(pairs: str, exclude: bool = False):
     return json.loads(json.dumps(out, default=float))
 
 
+@app.function(image=image, volumes={"/cache": volume}, cpu=4, memory=16384, timeout=3600)
+def pc_control(jobs: str = "all"):
+    """Addendum 6: V_fix on pairs matched on the model's own probability of the displayed letter.
+    jobs: "all" (the registered set), "smoke", or "model:stage,model:stage"."""
+    import json
+
+    from experiments.exp2 import plan_for, position_dependent_ids
+    from experiments.exp2_pcmatch import REGISTERED, RULE, overall, pc_matched, summary
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    smoke = jobs == "smoke"
+    todo = [("qwen1.5b-instruct", "test")] if smoke else REGISTERED if jobs == "all" else [tuple(j.split(":")) for j in jobs.split(",")]
+    excluded = position_dependent_ids()
+    models = {f"{m}|{s}": pc_matched(_dir(m, smoke, "bfloat16"), plan_for(m, smoke), s, excluded) for m, s in todo}
+    res = {"rule": RULE, "jobs": jobs, "models": models, "overall": overall(models), "summary": summary(models)}
+    return json.loads(json.dumps(res, default=float))
+
+
 @app.local_entrypoint()
 def main(model: str = "", smoke: bool = False, stages: str = "download,extract,analyze", dtype: str = "bfloat16",
          spawn: bool = False, gpu: str = GPU, observer_pairs: str = "", observer_out: str = "",
-         variant: str = "registered"):
+         variant: str = "registered", pcmatch: str = ""):
     """Stages: download, extract, tdelta (addendum 4: replay test rows to record disruption at every
     read position), testrep (addendum 5: the test design on fresh items), analyze.
     --variant registered|excl|v2|rep selects the analysis (addenda 4 and 5)."""
@@ -132,6 +150,22 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
     dropped local connection cannot cancel the GPU call. Check progress with `modal app logs <app-id>`;
     run `--stages analyze` once the app has stopped."""
     assert dtype in ("bfloat16", "float32") and gpu in RATE_PER_HOUR
+    if pcmatch:  # addendum 6. "all" writes results/exp2/pc_matched.json; anything else only prints
+        import json
+        import subprocess
+        res = pc_control.remote(pcmatch)
+        text = res.pop("summary")
+        if pcmatch == "all":
+            try:
+                res["launch_git_sha"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+            except Exception:
+                pass
+            os.makedirs(os.path.join("results", "exp2"), exist_ok=True)
+            with open(os.path.join("results", "exp2", "pc_matched.json"), "w", encoding="utf-8") as f:
+                json.dump(res, f, indent=1)
+            print("wrote results/exp2/pc_matched.json")
+        print(text.encode("ascii", "replace").decode("ascii"))
+        return
     if observer_pairs:
         import json
         name = observer_out or observer_filename(observer_pairs)

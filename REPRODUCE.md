@@ -78,6 +78,12 @@ modal run experiments/exp2_modal.py --model olmo2-7b-base --stages analyze --var
 python -m experiments.exp2_replication       # replication.json, the addendum-5 rule
 ```
 
+```bash
+# addendum 6: V_fix on pairs matched on the model's own probability of the displayed letter (CPU only)
+modal run experiments/exp2_modal.py --pcmatch all      # writes results/exp2/pc_matched.json and prints the summary
+python -m experiments.exp2_pcmatch                     # prints the summary again from that file
+```
+
 When each app has stopped (`modal app list`), run its analyses on CPU. Each writes into
 `results/exp2/<model>/`:
 
