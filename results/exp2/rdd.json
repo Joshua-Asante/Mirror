@@ -22609,5 +22609,7 @@
   "verdict_by_the_same_rule": "SMOOTH"
  },
  "source": "recomputed from the committed per-row arrays (python -m experiments.exp2_rdd --write-from-rows)",
- "launch_git_sha": "f50ba6043e45eaaf2a2b9992f4c267829796b743"
+ "analysis_source_sha256": "418af4d91256811b4408a4d4d7d708c2d0a6dfacfb434fa1b34fbe59df99913c",
+ "launch_git_sha": "b855490be07cf385d7915d7d29c739cafd9c1c72",
+ "code_matches_launch_git_sha": true
 }
