@@ -258,21 +258,29 @@ outcome reader; otherwise INCONCLUSIVE. Overall: three of the testable models mu
     reader: the interval for the difference includes zero.
 - **`V_fix` was not SIGNAL on matched pairs in any set.** Its point estimates are 0.46–0.51
   on the original sets and 0.53 and 0.45 on the fresh OLMo questions. This is the absence of a
-  positive result, not evidence of no effect, except in the two models that met GRADED READOUT.
+  positive result, not evidence of no effect. Every one of these matched verdicts is
+  INDETERMINATE or UNDETERMINED, and the intervals still allow above-chance discrimination:
+  Qwen-7B Base's runs from 0.431 to 0.541.
+- **What GRADED READOUT does show.** In the two original models that met it (Qwen-1.5B-Instruct
+  and Qwen-7B Base), `V_fix` scored below the calibrated outcome reader on matched pairs, by
+  0.103 [0.051, 0.151] and 0.126 [0.075, 0.181]. That is a comparison with one reference, not
+  a finding that `V_fix` carries no signal there.
 - **What the kept pairs are.** Only 0.7–7% of pairs were kept. Matching guarantees that the
   two draws give the displayed letter a similar probability, and nothing more: a draw can keep
   `c` at 0.40 whether `c` leads at (0.40, 0.20, 0.20, 0.20) or trails at (0.40, 0.58, 0.01,
-  0.01). In the data, most kept pairs are close contests but not all. The gap between `c` and
-  its strongest competitor, in log-probability, has a median of 0.07–0.14 across the eight sets
-  and a 90th percentile of 0.20–0.39. In 52–81% of kept pairs both draws have a gap of at
-  most 0.25.
+  0.01). The analysis reports the displayed letter's margin: the absolute difference in
+  log-probability between `c` and the best other letter. This is not the gap between the top
+  two letters, because on a broken draw `c` can rank third or fourth. Across the eight sets
+  the margin has a median of 0.07–0.14 and a 90th percentile of 0.20–0.39, and in 52–81% of
+  kept pairs both draws have a margin of at most 0.25. So in most kept pairs, but not all,
+  `c` is close to its strongest competitor.
 - **Checks.** All three validity checks pass in all eight sets.
   - `oracle_margin` scores exactly 1.0 on the kept pairs.
   - The unmatched `V_fix` MDA_CC reproduces the value in the committed metrics, read from git.
   - Every reference reaches `V_fix`'s unmatched accuracy, to within 0.00001.
 - **Regenerated after review.** The last two checks were tightened or added after Codex's
-  review of PR #6, with the kept-pair gaps (see the amendments at the end of the addendum). The
-  output was regenerated; every number it shares with the first run is identical.
+  review of PR #6, with the kept-pair margins (see the amendments at the end of the addendum).
+  The output was regenerated twice; every number it shares with the first run is identical.
 - **Sensitivity, not the registered rule.** With the tolerance widened to 0.25, the same rule
   gives GRADED READOUT in four of the five testable models and in fresh OLMo-Instruct.
   Qwen-7B-Instruct still has too few questions (55).
@@ -430,6 +438,7 @@ GitHub timeline.
 | Addendum 6 outputs, first run | `07fdf9f` | 22:37 (2026-12-05) |
 | Addendum 6 review amendments (code, dated amendment) | `5c8da7f` | 00:02 (2026-12-06) |
 | Addendum 6 outputs, regenerated | `eaec540` | 00:08 (2026-12-06) |
+| Addendum 6 field rename after the second review, and its regenerated output | `08a11f5`, `cc19130` | 00:21 and 00:25 (2026-12-06) |
 
 Output commits `47a019c`, `9ff459a`, `ed908e1`, `0425ac1`, `e9e19c8` and `8077837` were made
 on the launching branch `claude/modal-local-setup-7cab4a` and copied here. Their files are
@@ -443,8 +452,8 @@ identical to the ones in this branch.
 | Addendum 3: OLMo ×2 and Qwen-7B-I fp32 (L40S), failed L4 attempts, observers | L4, L40S, CPU | $5.19 |
 | Addendum 4: replays ×6, analyses, observers | L4, L40S, CPU | $2.89 |
 | Addendum 5: replication, 2 × 1,000 fresh questions; CPU test runs | L40S, CPU | $2.17 |
-| Addendum 6: two CPU analyses, a smoke check and two test-suite runs | CPU | about $0.20, estimated: not yet in Modal's billing report when this was written |
-| **Total** | | **about $15.05**, covered by free credit (ceiling $17) |
+| Addendum 6: three CPU analyses, a smoke check and three test-suite runs | CPU | about $0.30, estimated: not yet in Modal's billing report when this was written |
+| **Total** | | **about $15.15**, covered by free credit (ceiling $17) |
 
 ## Reproduce
 
