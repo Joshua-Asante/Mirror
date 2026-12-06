@@ -186,3 +186,33 @@ analysis; it re-scores nothing.
   numbers are not reported.
 - **Budget:** CPU only, one call of a few minutes plus a smoke call and a test-suite run.
   Estimate under $0.30. Exp2 has spent $14.85; the ceiling stays at $17.
+
+## Amendments after code review (2026-12-05)
+
+Made after the first registered run (`07fdf9f`) and after its results had been seen, in
+response to Codex's review of PR #6. They change no threshold and no part of the decision rule.
+The text above is left as it was first committed.
+
+1. **Correction: matched pairs are not necessarily near-ties.** The "Limits" section above says
+   two draws can share `p(c)` only when `c` and a competitor are close. That is wrong. With four
+   letters, (0.40, 0.20, 0.20, 0.20) is intact and (0.40, 0.58, 0.01, 0.01) is broken; they
+   match exactly on `p(c)`, and in neither is `c` close to its competitor. Matching guarantees
+   similar probability on the displayed letter and nothing more. The analysis now reports the
+   observed top-two gap of the kept pairs (`kept_pair_margins`), so that any statement about
+   near-ties rests on data.
+2. **Validity check tightened: the baseline comes from git.** The first run compared the
+   unmatched `V_fix` MDA_CC with a metrics file on the Modal volume, which can change, and
+   skipped the check silently if the file was missing. The launcher now reads the committed
+   `metrics_excl.json` or `metrics_rep.json` at git HEAD and passes the value in. A set with no
+   baseline, or a mismatch, is INVALID. The check is applied before both the primary verdict and
+   the 0.25-tolerance sensitivity verdict.
+3. **Validity check added: each reference must reach `V_fix`'s accuracy.** A reference is
+   calibrated only if the two ends of the noise range bracket `V_fix`'s unmatched MDA_CC and
+   the accuracy it achieves is within 0.002 of it. If the p(c) reader or the outcome reader is
+   not calibrated, the outcome is INVALID, because the rule would be comparing `V_fix` with a
+   weaker or stronger reader.
+4. **The competitor regression is provisional.** A nonlinear response to `p(c)` alone can leave
+   an association with the best other letter even after the quadratic adjustment. The
+   regression is reported as an association under two stated adjustments, not as a mechanism.
+5. **The output is regenerated** with the amended code. The first run's output stays in git
+   history at `07fdf9f`.

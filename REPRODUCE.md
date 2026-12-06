@@ -81,6 +81,7 @@ python -m experiments.exp2_replication       # replication.json, the addendum-5 
 ```bash
 # addendum 6: V_fix on pairs matched on the model's own probability of the displayed letter (CPU only)
 modal run experiments/exp2_modal.py --pcmatch all      # writes results/exp2/pc_matched.json and prints the summary
+#   the baseline it checks against is read from the metrics files committed at git HEAD, so run it from a clean checkout
 python -m experiments.exp2_pcmatch                     # prints the summary again from that file
 ```
 

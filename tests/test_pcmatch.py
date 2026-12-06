@@ -2,7 +2,7 @@
 import numpy as np
 
 from experiments.exp2 import PLAN, pair_counts
-from experiments.exp2_pcmatch import ADDS, GRADED, INCON, INVALID, NT, Pairs, cells_of, classify, evaluate, overall
+from experiments.exp2_pcmatch import ADDS, CAL_TOL, GRADED, INCON, INVALID, NT, Pairs, cells_of, classify, evaluate, overall
 
 P = dict(PLAN, n_boot=300)
 N_LAYERS, K = 3, P["K"]
@@ -95,3 +95,55 @@ def test_gate_and_rules():
     assert overall(m)["outcome"] == GRADED
     m["e|test"] = mk(ADDS)
     assert overall(m)["outcome"] == INCON
+
+
+def _top_other(letters):
+    return np.stack([np.where(np.arange(4) == L, -np.inf, letters).max(-1) for L in range(4)], -1)
+
+
+def test_equal_probability_on_the_displayed_letter_is_not_a_near_tie():
+    """Review finding: (0.40, 0.20, 0.20, 0.20) is intact and (0.40, 0.58, 0.01, 0.01) is broken.
+    They match exactly on p(c), and neither has the displayed letter close to its competitor."""
+    n_layers, R1 = 1, 2 + 2 * K
+    p = np.tile(np.array([0.7, 0.1, 0.1, 0.1]), (1, R1, 1))
+    p[0, 1] = [0.40, 0.20, 0.20, 0.20]
+    p[0, 2] = [0.40, 0.58, 0.01, 0.01]
+    letters, gold = np.log(p), np.array([0])
+    lsm = letters - np.logaddexp.reduce(letters, axis=-1, keepdims=True)
+    corr = letters.argmax(-1) == gold[:, None]
+    assert corr[0, 1] and not corr[0, 2] and corr[0].sum() == R1 - 1
+    lp_c = lsm[..., 0]
+    margin = lp_c - lsm[..., 1:].max(-1)
+    pr = Pairs(corr, corr[:, 0], lp_c, cells_of(n_layers, K), 0.10)
+    assert pr.pairs_cc.sum() == K - 1 and pr.pairs_m.sum() == 1      # only the equal-p(c) pair is kept
+    m = pr.kept_margins(margin)
+    assert abs(m["intact"]["q50"] - np.log(0.40 / 0.20)) < 1e-9 and abs(m["broken"]["q50"] - np.log(0.40 / 0.58)) < 1e-9
+    assert m["share_of_pairs_with_both_gaps_at_most_0.25"] == 0.0
+
+
+def test_reference_that_cannot_reach_the_target_invalidates_the_verdict():
+    rng, gold, letters = synthetic(3, 400)
+    r = evaluate(letters, gold, letters - _top_other(letters), P, N_LAYERS, n_ref=3)   # a noiseless margin reader
+    assert r["V_fix"]["mda_cc"]["mda"] == 1.0
+    ref = r["V_fix"]["references"]
+    assert not ref["pc_reader"]["bracketed"] and not ref["pc_reader"]["calibrated"]     # log p(c) alone cannot reach 1.0
+    assert ref["pc_reader"]["mda_cc"] < 1.0 - CAL_TOL
+    assert ref["outcome_reader"]["calibrated"]
+    assert classify(r["V_fix"], True, []) == INVALID
+    assert any("pc_reader" in x for x in r["invalid_reasons"])
+
+
+def test_baseline_check_applies_to_both_verdicts():
+    rng, gold, letters = synthetic(4, 400)
+    Tx = (letters - _top_other(letters)) + rng.standard_normal(letters.shape) * 1.0
+    kw = dict(n_ref=3)
+    free = evaluate(letters, gold, Tx, P, N_LAYERS, **kw)
+    assert free["gate_G2_V"] and free["outcome"] in (ADDS, GRADED, INCON) and free["reproduces_baseline_mda_cc"] is None
+    base = free["V_fix"]["mda_cc"]["mda"]
+    good = evaluate(letters, gold, Tx, P, N_LAYERS, baseline_mda_cc=base, require_baseline=True, **kw)
+    assert good["reproduces_baseline_mda_cc"] is True and good["outcome"] == free["outcome"]
+    assert good["sensitivity_tolerance_0.25"]["outcome_by_the_same_rule"] == free["sensitivity_tolerance_0.25"]["outcome_by_the_same_rule"]
+    for bad in (evaluate(letters, gold, Tx, P, N_LAYERS, baseline_mda_cc=base + 1e-6, require_baseline=True, **kw),
+                evaluate(letters, gold, Tx, P, N_LAYERS, baseline_mda_cc=None, require_baseline=True, **kw)):
+        assert bad["outcome"] == INVALID and bad["sensitivity_tolerance_0.25"]["outcome_by_the_same_rule"] == INVALID
+        assert bad["invalid_reasons"] and bad["sensitivity_tolerance_0.25"]["invalid_reasons"]

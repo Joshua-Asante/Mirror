@@ -26,13 +26,12 @@ TOL = 0.10          # on log p; the registered disruption matching uses the same
 TOL_WIDE = 0.25     # sensitivity analysis only
 N_REF = 20          # noise draws averaged per reference report
 MIN_INPUTS = 100    # informative questions needed for a verdict on matched pairs (the registered DM minimum)
+CAL_TOL = 0.002     # a reference counts as calibrated when its unmatched MDA_CC is this close to V_fix's
+BASE_TOL = 1e-9     # the unmatched V_fix MDA_CC must reproduce the committed value this closely
 RULE = "PREREG_exp2_addendum6.md"
 REFS = ("pc_reader", "margin_reader", "outcome_reader")
 ADDS, GRADED, INCON, NT, INVALID = "ADDS SIGNAL", "GRADED READOUT", "INCONCLUSIVE", "NOT TESTABLE", "INVALID"
-# (model, stage): the six registered bf16 test sets, then the addendum-5 fresh questions
-REGISTERED = [(m, "test") for m in ("qwen1.5b-base", "qwen1.5b-instruct", "qwen7b-base", "qwen7b-instruct",
-                                    "olmo2-7b-base", "olmo2-7b-instruct")] + \
-             [("olmo2-7b-base", "testrep"), ("olmo2-7b-instruct", "testrep")]
+# The registered (model, stage) sets are listed in experiments/exp2_modal.py (PC_REGISTERED).
 
 
 def cells_of(n_layers: int, K: int) -> list:
@@ -59,6 +58,20 @@ class Pairs:
         self.pairs_m = sum(k.sum((0, 1)) for k in self.kept).astype(np.float64)
         self.mean_gap = gap / float(self.pairs_m.sum()) if self.pairs_m.sum() else None
 
+    def kept_margins(self, margin) -> dict | None:
+        """Quantiles of margin (log p(c) - log p(best other letter)) for the intact and the broken
+        member of the kept pairs. Matching on p(c) does not by itself make these small."""
+        mi, mb = [], []
+        for (_, _, rows), k in zip(self.cells, self.kept):
+            g = margin[:, rows].T.astype(np.float64)
+            mi.append(np.broadcast_to(g[:, None, :], k.shape)[k]); mb.append(np.broadcast_to(g[None, :, :], k.shape)[k])
+        mi, mb = np.concatenate(mi), np.concatenate(mb)
+        if not len(mi):
+            return None
+        q = lambda z: {f"q{int(p * 100)}": float(np.quantile(z, p)) for p in (0.10, 0.25, 0.50, 0.75, 0.90)}
+        return {"intact": q(mi), "broken": q(mb), "top_two_gap_abs": q(np.concatenate([np.abs(mi), np.abs(mb)])),
+                "share_of_pairs_with_both_gaps_at_most_0.25": float(((np.abs(mi) <= 0.25) & (np.abs(mb) <= 0.25)).mean())}
+
     def wins(self, score):
         """Per-input wins (ties 1/2) over all pairs and over the kept pairs."""
         wc, wm = np.zeros(self.N), np.zeros(self.N)
@@ -71,25 +84,36 @@ class Pairs:
 
 def reference(pairs: Pairs, base, eps, target: float) -> dict:
     """base + s * eps[i], with s set so the mean unmatched MDA_CC over the noise draws equals
-    target (bisection on a log scale: MDA falls towards 0.5 as s grows). Returns the noise scale
-    and the per-input wins averaged over the draws."""
+    target (bisection on a log scale: MDA falls towards 0.5 as s grows). Returns the noise scale,
+    the per-input wins averaged over the draws, the accuracy actually achieved, and whether the
+    reference is calibrated: the end points must bracket the target and the achieved accuracy
+    must be within CAL_TOL of it. A reference that cannot reach V_fix's accuracy is not a fair
+    comparison, so the rule must not use it."""
     tot = float(pairs.pairs_cc.sum())
 
     def mean_wins(s):
         w = [pairs.wins(base + s * e) for e in eps]
         return np.mean([x[0] for x in w], 0), np.mean([x[1] for x in w], 0)
 
+    acc = lambda s: float(mean_wins(s)[0].sum() / tot)
     lo, hi = 1e-4, 1e4
-    if mean_wins(lo)[0].sum() / tot > target:
+    a_lo, a_hi = acc(lo), acc(hi)
+    bracketed = bool(a_lo >= target >= a_hi)
+    if bracketed:
         for _ in range(50):
             mid = float(np.sqrt(lo * hi))
-            if mean_wins(mid)[0].sum() / tot > target:
+            if acc(mid) > target:
                 lo = mid
             else:
                 hi = mid
-    s = float(np.sqrt(lo * hi)) if hi < 1e4 else lo
+        s = float(np.sqrt(lo * hi))
+    else:
+        s = lo if target > a_lo else hi
     wc, wm = mean_wins(s)
-    return {"noise_scale": s, "wins_cc": wc, "wins_m": wm}
+    achieved = float(wc.sum() / tot)
+    return {"noise_scale": s, "wins_cc": wc, "wins_m": wm, "achieved_mda_cc": achieved, "bracketed": bracketed,
+            "accuracy_at_least_noise": a_lo, "accuracy_at_most_noise": a_hi,
+            "calibrated": bool(bracketed and abs(achieved - target) <= CAL_TOL)}
 
 
 def competitor_weight(V, lp_c, lp_o, cc_in, cells, n_boot: int, seed: int = 0) -> dict:
@@ -127,7 +151,7 @@ def competitor_weight(V, lp_c, lp_o, cc_in, cells, n_boot: int, seed: int = 0) -
     return out
 
 
-def _matched_block(V, cov, corr, cc_in, cells, bases: dict | None, eps, P: dict, tol: float) -> dict:
+def _matched_block(V, cov, corr, cc_in, cells, bases: dict | None, eps, P: dict, tol: float, margin=None) -> dict:
     """V on cov-matched pairs, and (if bases is given) the calibrated references on the same pairs."""
     pr = Pairs(corr, cc_in, cov, cells, tol)
     wc, wm = pr.wins(V)
@@ -136,24 +160,34 @@ def _matched_block(V, cov, corr, cc_in, cells, bases: dict | None, eps, P: dict,
            "mda_pc": verdict(wm, pr.pairs_m, min(MIN_INPUTS, P["min_inputs_dm"]), nb),
            "mean_cov_gap_in_kept_pairs": pr.mean_gap,
            "kept_pair_fraction": float(pr.pairs_m.sum() / pr.pairs_cc.sum()) if pr.pairs_cc.sum() else None}
+    if margin is not None:
+        out["kept_pair_margins"] = pr.kept_margins(margin)
     if bases is None or out["mda_cc"]["mda"] is None or not pr.pairs_m.sum():
         return out
     out["references"] = {}
     for name, base in bases.items():
         r = reference(pr, base, eps, out["mda_cc"]["mda"])
         d = bootstrap_diff_ci(wm, pr.pairs_m, r["wins_m"], pr.pairs_m, n_boot=nb)
-        out["references"][name] = {"noise_scale": r["noise_scale"],
-                                   "mda_cc": float(r["wins_cc"].sum() / pr.pairs_cc.sum()),
+        out["references"][name] = {"noise_scale": r["noise_scale"], "calibrated": r["calibrated"],
+                                   "bracketed": r["bracketed"], "target_mda_cc": out["mda_cc"]["mda"],
+                                   "accuracy_at_least_noise": r["accuracy_at_least_noise"],
+                                   "mda_cc": r["achieved_mda_cc"],
                                    "mda_pc": verdict(r["wins_m"], pr.pairs_m, min(MIN_INPUTS, P["min_inputs_dm"]), nb),
                                    "V_minus_reference": {"diff": d[0], "ci95": [d[1], d[2]]}}
     return out
+
+
+def uncalibrated(block: dict) -> list:
+    """The references the rule uses that could not be matched to V_fix's unmatched accuracy."""
+    return [f"{k} is not calibrated to V_fix's unmatched MDA_CC" for k in ("pc_reader", "outcome_reader")
+            if k in block.get("references", {}) and not block["references"][k].get("calibrated", True)]
 
 
 def classify(block: dict, testable: bool, invalid: list) -> str:
     """The registered per-model rule."""
     if not testable:
         return NT
-    if invalid:
+    if invalid or uncalibrated(block):
         return INVALID
     v = block["mda_pc"]["verdict"]
     if v == "UNDETERMINED" or "references" not in block:
@@ -167,7 +201,8 @@ def classify(block: dict, testable: bool, invalid: list) -> str:
     return INCON
 
 
-def evaluate(letters, gold, Tx, P: dict, n_layers: int, T_mass: float = 1.0, n_ref: int = N_REF) -> dict:
+def evaluate(letters, gold, Tx, P: dict, n_layers: int, T_mass: float = 1.0, n_ref: int = N_REF,
+             baseline_mda_cc: float | None = None, require_baseline: bool = False) -> dict:
     """letters [N, R, 4]: letter logits at the answer position. Tx [N, R, 4]: the verdict score
     for each written letter. Rows: 0 clean, then the cells, then the blind control."""
     N, R = letters.shape[:2]
@@ -190,12 +225,12 @@ def evaluate(letters, gold, Tx, P: dict, n_layers: int, T_mass: float = 1.0, n_r
     eps = np.random.default_rng(P["seed"] + 6).standard_normal((n_ref, N, R))
     bases = {"pc_reader": lp_c, "margin_reader": lp_c - lp_o, "outcome_reader": corr.astype(np.float64)}
 
-    res = {"V_fix": _matched_block(V_fix, lp_c, corr, cc_in, cells, bases, eps, P, TOL)}
+    res = {"V_fix": _matched_block(V_fix, lp_c, corr, cc_in, cells, bases, eps, P, TOL, margin=lp_c - lp_o)}
     pr = Pairs(corr, cc_in, lp_c, cells, TOL)
     nb, mi = P["n_boot"], min(MIN_INPUTS, P["min_inputs_dm"])
     res["checks"] = {"oracle_margin_mda_pc": verdict(pr.wins(oracle)[1], pr.pairs_m, mi, nb),
                      "log_pc_itself_mda_pc": verdict(pr.wins(lp_c)[1], pr.pairs_m, mi, nb)}
-    res["sensitivity_tolerance_0.25"] = _matched_block(V_fix, lp_c, corr, cc_in, cells, bases, eps, P, TOL_WIDE)
+    res["sensitivity_tolerance_0.25"] = _matched_block(V_fix, lp_c, corr, cc_in, cells, bases, eps, P, TOL_WIDE, margin=lp_c - lp_o)
     res["V_cons_matched_on_own_letter"] = _matched_block(V_cons, lp_a, corr, cc_in, cells, None, None, P, TOL)
     res["competitor_weight"] = {"V_fix": competitor_weight(V_fix, lp_c, lp_o, cc_in, cells, nb)}
     for name in ("pc_reader", "margin_reader"):                 # what the regression returns for known readers
@@ -207,16 +242,29 @@ def evaluate(letters, gold, Tx, P: dict, n_layers: int, T_mass: float = 1.0, n_r
     res["clean"] = {"n": int(N), "n_clean_correct": int(cc_in.sum()), "T_mass": float(T_mass), "auroc_V_cons": float(clean_auroc_V)}
     res["tolerance"], res["n_reference_draws"] = TOL, n_ref
     orc = res["checks"]["oracle_margin_mda_pc"]
-    res["invalid_reasons"] = ["oracle_margin is not 1.0 on the matched pairs"] if (orc["pairs"] and orc["mda"] != 1.0) else []
-    res["outcome"] = classify(res["V_fix"], res["gate_G2_V"], res["invalid_reasons"])
-    res["sensitivity_tolerance_0.25"]["outcome_by_the_same_rule"] = classify(res["sensitivity_tolerance_0.25"], res["gate_G2_V"],
-                                                                             res["invalid_reasons"])
+    # validity checks, applied before either verdict is emitted
+    invalid = ["oracle_margin is not 1.0 on the matched pairs"] if (orc["pairs"] and orc["mda"] != 1.0) else []
+    mine = res["V_fix"]["mda_cc"]["mda"]
+    res["baseline_mda_cc"] = baseline_mda_cc
+    res["reproduces_baseline_mda_cc"] = None if baseline_mda_cc is None else bool(mine is not None and abs(baseline_mda_cc - mine) <= BASE_TOL)
+    if baseline_mda_cc is None and require_baseline:
+        invalid.append("no committed baseline for the unmatched V_fix MDA_CC")
+    elif res["reproduces_baseline_mda_cc"] is False:
+        invalid.append("unmatched V_fix MDA_CC does not reproduce the committed baseline")
+    res["invalid_reasons"] = invalid + uncalibrated(res["V_fix"])
+    res["outcome"] = classify(res["V_fix"], res["gate_G2_V"], invalid)
+    sens = res["sensitivity_tolerance_0.25"]
+    sens["invalid_reasons"] = invalid + uncalibrated(sens)
+    sens["outcome_by_the_same_rule"] = classify(sens, res["gate_G2_V"], invalid)
     return res
 
 
-def pc_matched(out: str, P: dict, stage: str = "test", excluded: set | None = None, log=print) -> dict:
+def pc_matched(out: str, P: dict, stage: str = "test", excluded: set | None = None, log=print,
+               baseline_mda_cc: float | None = None, require_baseline: bool = True) -> dict:
     """Load one model's stored rows (stage "test" or "testrep"), apply the addendum-4 exclusion,
-    and evaluate."""
+    and evaluate. baseline_mda_cc is the unmatched V_fix MDA_CC from the committed
+    metrics_excl.json (stage "test") or metrics_rep.json ("testrep"), read by the launcher from
+    git. It is not read from the volume, whose files can change. Without it the outcome is INVALID."""
     calib = json.load(open(os.path.join(out, "calib.json"), encoding="utf-8"))
     T = load_stage(os.path.join(out, stage))
     excluded = position_dependent_ids() if excluded is None else excluded
@@ -224,18 +272,9 @@ def pc_matched(out: str, P: dict, stage: str = "test", excluded: set | None = No
     T = _subset(T, keep)
     Tx = np.stack([T["T_" + L] for L in "ABCD"], -1)
     T_mass = float(np.mean([np.exp(T[f"T_{L}_mass"][:, 0]).mean() for L in "ABCD"]))
-    res = evaluate(T["letters"], T["gold"], Tx, P, len(calib["layers"]), T_mass)
+    res = evaluate(T["letters"], T["gold"], Tx, P, len(calib["layers"]), T_mass,
+                   baseline_mda_cc=baseline_mda_cc, require_baseline=require_baseline)
     res["stage"], res["n_excluded"] = stage, int((~keep).sum())
-    ref = os.path.join(out, "metrics_excl.json" if stage == "test" else "metrics_rep.json")
-    res["reference_mda_cc"] = res["reproduces_reference_mda_cc"] = None
-    if os.path.exists(ref):
-        r = json.load(open(ref, encoding="utf-8"))["reports"]["V_fix"]["mda_cc"]["mda"]
-        mine = res["V_fix"]["mda_cc"]["mda"]
-        res["reference_mda_cc"] = r
-        res["reproduces_reference_mda_cc"] = bool(r is not None and mine is not None and abs(r - mine) <= 1e-9)
-        if res["reproduces_reference_mda_cc"] is False and res["outcome"] != NT:
-            res["invalid_reasons"].append("unmatched MDA_CC does not reproduce the committed value")
-            res["outcome"] = INVALID
     log(line(os.path.basename(out) + "|" + stage, res))
     return res
 

@@ -122,21 +122,46 @@ def observer(pairs: str, exclude: bool = False):
     return json.loads(json.dumps(out, default=float))
 
 
+# addendum 6: the registered (model, stage) sets. "test" is each model's original test set (bf16);
+# "testrep" is the addendum-5 fresh questions.
+PC_REGISTERED = ("qwen1.5b-base:test,qwen1.5b-instruct:test,qwen7b-base:test,qwen7b-instruct:test,"
+                 "olmo2-7b-base:test,olmo2-7b-instruct:test,olmo2-7b-base:testrep,olmo2-7b-instruct:testrep")
+
+
 @app.function(image=image, volumes={"/cache": volume}, cpu=4, memory=16384, timeout=3600)
-def pc_control(jobs: str = "all"):
+def pc_control(jobs: str, baselines: dict | None = None, smoke: bool = False):
     """Addendum 6: V_fix on pairs matched on the model's own probability of the displayed letter.
-    jobs: "all" (the registered set), "smoke", or "model:stage,model:stage"."""
+    jobs: "model:stage,model:stage". baselines: {"model|stage": the committed unmatched V_fix
+    MDA_CC}, read from git by the launcher; a set without one is INVALID unless smoke."""
     import json
 
     from experiments.exp2 import plan_for, position_dependent_ids
-    from experiments.exp2_pcmatch import REGISTERED, RULE, overall, pc_matched, summary
+    from experiments.exp2_pcmatch import RULE, overall, pc_matched, summary
     os.environ["HF_HUB_OFFLINE"] = "1"
-    smoke = jobs == "smoke"
-    todo = [("qwen1.5b-instruct", "test")] if smoke else REGISTERED if jobs == "all" else [tuple(j.split(":")) for j in jobs.split(",")]
     excluded = position_dependent_ids()
-    models = {f"{m}|{s}": pc_matched(_dir(m, smoke, "bfloat16"), plan_for(m, smoke), s, excluded) for m, s in todo}
+    models = {}
+    for m, s in (tuple(j.split(":")) for j in jobs.split(",")):
+        models[f"{m}|{s}"] = pc_matched(_dir(m, smoke, "bfloat16"), plan_for(m, smoke), s, excluded,
+                                        baseline_mda_cc=(baselines or {}).get(f"{m}|{s}"), require_baseline=not smoke)
     res = {"rule": RULE, "jobs": jobs, "models": models, "overall": overall(models), "summary": summary(models)}
     return json.loads(json.dumps(res, default=float))
+
+
+def committed_baselines(jobs: str) -> tuple[dict, dict]:
+    """The unmatched V_fix MDA_CC for each "model:stage", read from the metrics files committed
+    at git HEAD (not from the working tree, and not from the Modal volume)."""
+    import json
+    import subprocess
+    vals, src = {}, {}
+    for m, s in (tuple(j.split(":")) for j in jobs.split(",")):
+        path = f"results/exp2/{m}/" + ("metrics_excl.json" if s == "test" else "metrics_rep.json")
+        try:
+            d = json.loads(subprocess.check_output(["git", "show", "HEAD:" + path]).decode("utf-8"))
+            vals[f"{m}|{s}"] = d["reports"]["V_fix"]["mda_cc"]["mda"]
+            src[f"{m}|{s}"] = path
+        except Exception:
+            pass  # no baseline: the remote marks that set INVALID
+    return vals, src
 
 
 @app.local_entrypoint()
@@ -153,7 +178,13 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
     if pcmatch:  # addendum 6. "all" writes results/exp2/pc_matched.json; anything else only prints
         import json
         import subprocess
-        res = pc_control.remote(pcmatch)
+        if pcmatch == "smoke":
+            res = pc_control.remote("qwen1.5b-instruct:test", None, True)
+        else:
+            jobs = PC_REGISTERED if pcmatch == "all" else pcmatch
+            baselines, src = committed_baselines(jobs)
+            res = pc_control.remote(jobs, baselines, False)
+            res["baseline_source"] = {"git_rev": "HEAD", "paths": src}
         text = res.pop("summary")
         if pcmatch == "all":
             try:
