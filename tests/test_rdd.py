@@ -214,3 +214,10 @@ def test_shared_question_bootstrap_uses_ids_jointly(tmp_path):
     # the union is over clean-correct questions only, so at most the 450 ids, more than any one set
     assert 300 < r["n_questions_union"] <= 450 and r["rho_ci90"][0] < r["rho_ci90"][1]
     assert r["verdict_by_the_same_rule"] in (SMOOTH, INDET)
+
+
+def test_close_rejects_finite_against_non_finite():
+    inf, nan = float("inf"), float("nan")
+    assert not close(0.12, inf) and not close(inf, 0.12) and not close(-inf, inf)
+    assert not close(0.12, nan) and not close([0.1, 0.2], [0.1, inf])
+    assert close(inf, inf) and close(nan, nan) and close({"a": [1.0, -inf]}, {"a": [1.0, -inf]})

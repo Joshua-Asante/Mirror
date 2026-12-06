@@ -426,19 +426,26 @@ No verdict in this table changed with the amendment.
     across sets (721 distinct questions). It gives a 90% interval of [−0.13, +0.13], also
     SMOOTH.
 - **This is a pooled result, not five agreeing models.**
-  - Only Qwen-7B Base is SMOOTH on its own. The other four are INDETERMINATE: their intervals
-    are too wide to rule out a step of a quarter of the gap.
+  - Only Qwen-7B Base is SMOOTH on its own. The other four are INDETERMINATE: each misses the
+    two-sided equivalence criterion (90% interval inside ±0.25). They miss it in different
+    directions:
+    - The two Qwen Instruct models miss on the negative side. Their 90% intervals reach −0.28
+      and −0.54, but their 95% upper bounds (+0.10 for 1.5B, +0.08 for 7B) exclude a positive
+      step of +0.25.
+    - Only the two OLMo models still allow a positive step of +0.25. Their 95% upper bounds are
+      +0.90 for Base and +0.31 for Instruct.
   - The individual estimates point both ways. OLMo-7B Base is +0.41 (95% interval −0.22 to
     +0.90), on a very small gap of 0.019 log-odds. Qwen-7B-Instruct is −0.23 (95% interval −0.60
     to +0.08). The pooled mean near zero partly reflects these two cancelling.
   - What the pooled result supports: averaged over these models, little of `V_fix`'s
     separation happens at the flip. A step larger than about 0.15 of the gap is excluded at 95%
     on average, not in each model.
-- **Positive steps are not ruled out in individual models.**
+- **Positive steps are not ruled out in the OLMo models.**
   - OLMo-7B Base has a positive point estimate in every reported variant (+0.32 to +0.57),
     and is INDETERMINATE in each.
-  - Other intervals also allow positive steps. OLMo-7B-Instruct's 95% interval reaches +0.31,
-    above the 0.25 threshold, and several others allow smaller ones.
+  - OLMo-7B-Instruct's 95% interval reaches +0.31, above the 0.25 threshold. The Qwen
+    intervals (testable models) allow positive steps only below +0.25 (95% upper bounds +0.08
+    to +0.12).
 - **One negative jump, outside the rule.** On the fresh questions, OLMo-7B-Instruct has
   ρ = −0.35, with a 95% interval of −0.72 to −0.03. That is a jump in the opposite direction to
   a flip detector: `V_fix` is slightly higher just below the flip than just above it. It is
@@ -459,8 +466,10 @@ No verdict in this table changed with the amendment.
 - **What `V_cons` does at the flip.** `V_cons` judges whatever letter the perturbed model now
   gives. Just above m = 0 that is `c` (the gold letter). Just below it is the letter that has
   just overtaken `c`. Both have almost the same probability there.
-- **What a graded reader would predict.** If the check depended only on the answer
-  distribution, it would barely change at the flip.
+- **What a probability reader would predict.** If the check's score were a smooth function
+  of the displayed letter's probability alone, it would barely change at the flip, because
+  both letters have almost the same probability there. A check that reads the labelled
+  distribution more broadly need not behave this way (see below).
 - **What happens instead.** `V_cons` jumps in seven of eight sets: ρ = 0.73 to 1.41, each 95%
   interval above 0. The eighth, Qwen-7B-Instruct, is +0.89 with a wide interval.
 - **The figure shows why ρ exceeds 1.** On the broken side, the newly top wrong letter is

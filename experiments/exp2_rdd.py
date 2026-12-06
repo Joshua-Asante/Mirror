@@ -395,7 +395,9 @@ def close(a, b, tol: float = 1e-9) -> bool:
     if isinstance(a, float) or isinstance(b, float):
         if a is None or b is None:
             return a is b
-        return (np.isnan(a) and np.isnan(b)) or abs(a - b) <= tol * max(1.0, abs(a), abs(b))
+        if not (np.isfinite(a) and np.isfinite(b)):     # inf or nan: only an exact match passes
+            return bool((np.isnan(a) and np.isnan(b)) or a == b)
+        return abs(a - b) <= tol * max(1.0, abs(a), abs(b))
     return a == b
 
 
@@ -425,11 +427,16 @@ if __name__ == "__main__":
     if "--from-rows" in sys.argv:
         sys.exit(1 if verify() else 0)
     if "--write-from-rows" in sys.argv:          # regenerate rdd.json from the committed arrays
+        import hashlib
         import subprocess
         res = recompute()
         res["source"] = "recomputed from the committed per-row arrays (python -m experiments.exp2_rdd --write-from-rows)"
+        res["analysis_source_sha256"] = hashlib.sha256(open(__file__, "rb").read()).hexdigest()
         try:
             res["launch_git_sha"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+            dirty = subprocess.check_output(["git", "status", "--porcelain", "--", "experiments", "mirror"],
+                                            text=True).strip()
+            res["code_matches_launch_git_sha"] = not dirty   # False: run from a modified working tree
         except Exception:
             pass
         with open(os.path.join("results", "exp2", "rdd.json"), "w", encoding="utf-8") as f:
