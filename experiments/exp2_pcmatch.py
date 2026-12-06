@@ -59,8 +59,11 @@ class Pairs:
         self.mean_gap = gap / float(self.pairs_m.sum()) if self.pairs_m.sum() else None
 
     def kept_margins(self, margin) -> dict | None:
-        """Quantiles of margin (log p(c) - log p(best other letter)) for the intact and the broken
-        member of the kept pairs. Matching on p(c) does not by itself make these small."""
+        """Quantiles of the displayed letter's margin, log p(c) - log p(best other letter), for the
+        intact and the broken member of the kept pairs. This is not the gap between the top two
+        letters: on a broken draw c can rank third or fourth, e.g. (0.30, 0.36, 0.33, 0.01) with
+        c first has margin log(0.30 / 0.36), while its top two differ by log(0.36 / 0.33).
+        Matching on p(c) does not by itself make these margins small."""
         mi, mb = [], []
         for (_, _, rows), k in zip(self.cells, self.kept):
             g = margin[:, rows].T.astype(np.float64)
@@ -69,8 +72,8 @@ class Pairs:
         if not len(mi):
             return None
         q = lambda z: {f"q{int(p * 100)}": float(np.quantile(z, p)) for p in (0.10, 0.25, 0.50, 0.75, 0.90)}
-        return {"intact": q(mi), "broken": q(mb), "top_two_gap_abs": q(np.concatenate([np.abs(mi), np.abs(mb)])),
-                "share_of_pairs_with_both_gaps_at_most_0.25": float(((np.abs(mi) <= 0.25) & (np.abs(mb) <= 0.25)).mean())}
+        return {"intact": q(mi), "broken": q(mb), "displayed_letter_margin_abs": q(np.concatenate([np.abs(mi), np.abs(mb)])),
+                "share_of_pairs_with_both_margins_at_most_0.25": float(((np.abs(mi) <= 0.25) & (np.abs(mb) <= 0.25)).mean())}
 
     def wins(self, score):
         """Per-input wins (ties 1/2) over all pairs and over the kept pairs."""

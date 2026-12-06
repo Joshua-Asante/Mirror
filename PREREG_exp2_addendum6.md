@@ -198,8 +198,11 @@ The text above is left as it was first committed.
    letters, (0.40, 0.20, 0.20, 0.20) is intact and (0.40, 0.58, 0.01, 0.01) is broken; they
    match exactly on `p(c)`, and in neither is `c` close to its competitor. Matching guarantees
    similar probability on the displayed letter and nothing more. The analysis now reports the
-   observed top-two gap of the kept pairs (`kept_pair_margins`), so that any statement about
-   near-ties rests on data.
+   displayed letter's margin over its best competitor in the kept pairs (`kept_pair_margins`),
+   so that any statement about close contests rests on data. This amendment first called that
+   quantity the "top-two gap". A second review pointed out that the two differ when the
+   displayed letter ranks third or fourth on a broken draw; the wording and the field name
+   (`displayed_letter_margin_abs`) were corrected on 2026-12-06.
 2. **Validity check tightened: the baseline comes from git.** The first run compared the
    unmatched `V_fix` MDA_CC with a metrics file on the Modal volume, which can change, and
    skipped the check silently if the file was missing. The launcher now reads the committed

@@ -118,7 +118,18 @@ def test_equal_probability_on_the_displayed_letter_is_not_a_near_tie():
     assert pr.pairs_cc.sum() == K - 1 and pr.pairs_m.sum() == 1      # only the equal-p(c) pair is kept
     m = pr.kept_margins(margin)
     assert abs(m["intact"]["q50"] - np.log(0.40 / 0.20)) < 1e-9 and abs(m["broken"]["q50"] - np.log(0.40 / 0.58)) < 1e-9
-    assert m["share_of_pairs_with_both_gaps_at_most_0.25"] == 0.0
+    assert m["share_of_pairs_with_both_margins_at_most_0.25"] == 0.0
+    # the reported quantity is the displayed letter's margin, not the gap between the top two letters
+    p2 = np.tile(np.array([0.7, 0.1, 0.1, 0.1]), (1, R1, 1))
+    p2[0, 1] = [0.30, 0.25, 0.25, 0.20]                            # intact, c leads
+    p2[0, 2] = [0.30, 0.36, 0.33, 0.01]                            # broken, c ranks third
+    l2 = np.log(p2)
+    lsm2 = l2 - np.logaddexp.reduce(l2, axis=-1, keepdims=True)
+    corr2 = l2.argmax(-1) == gold[:, None]
+    pr2 = Pairs(corr2, corr2[:, 0], lsm2[..., 0], cells_of(n_layers, K), 0.10)
+    m2 = pr2.kept_margins(lsm2[..., 0] - lsm2[..., 1:].max(-1))
+    assert pr2.pairs_m.sum() == 1 and abs(m2["broken"]["q50"] - np.log(0.30 / 0.36)) < 1e-9
+    assert "displayed_letter_margin_abs" in m2 and "top_two_gap_abs" not in m2
 
 
 def test_reference_that_cannot_reach_the_target_invalidates_the_verdict():
