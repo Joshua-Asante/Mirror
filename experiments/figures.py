@@ -296,7 +296,7 @@ def rdd(root="results/exp2"):
     out = f"{root}/figures"; os.makedirs(out, exist_ok=True)
     names = {"qwen1.5b-base": "Qwen 1.5B", "qwen1.5b-instruct": "Qwen 1.5B-I", "qwen7b-base": "Qwen 7B",
              "qwen7b-instruct": "Qwen 7B-I", "olmo2-7b-base": "OLMo 7B", "olmo2-7b-instruct": "OLMo 7B-I"}
-    for rep, label in (("V_fix", "V_fix (letter fixed)"), ("IK", "IK (answer-blind)")):
+    for rep, label in (("V_fix", "V_fix (letter fixed)"), ("V_cons", "V_cons (own letter)"), ("IK", "IK (answer-blind)")):
         fig, axs = plt.subplots(2, 4, figsize=(13.2, 6.2), sharex=True)
         for ax in axs.ravel()[len(d):]:
             ax.set_visible(False)
@@ -311,9 +311,9 @@ def rdd(root="results/exp2"):
                 k = side & ok
                 ax.errorbar(c[k], mu[k], yerr=1.96 * se[k], fmt="o", ms=3.5, color=col, ecolor=col, elinewidth=1, capsize=0)
             ax.axvline(0, color=TEXT2, lw=1, ls=(0, (4, 3)))
-            est = r["V_fix"] if rep == "V_fix" else r["descriptive"]["IK"]
+            est = r["V_fix"] if rep == "V_fix" else r["descriptive"][rep]
             ci = est.get("rho_ci90")
-            sub = f"jump / gap {est['rho']:+.2f}" + (f" [{ci[0]:+.2f}, {ci[1]:+.2f}]" if ci else "")
+            sub = f"jump / gap {est['rho']:+.2f}" + (f" [{ci[0]:+.2f}, {ci[1]:+.2f}] (90%)" if ci else "")
             title = names.get(m, m) + (" (fresh)" if s == "testrep" else "")
             ax.set_title(f"{title}\n{sub}", fontsize=9)
         fig.supxlabel("margin of the clean letter c: log p(c) - log p(best other letter)", fontsize=10)
