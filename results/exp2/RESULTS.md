@@ -4,7 +4,8 @@
 review by Codex, OpenAI), with decisions and approvals by Joshua Asante. No human outside the
 project has reviewed it. Details are under "How this was made" at the end.
 
-**Status.** All runs are complete, including the addendum-5 replication. This document reports the corrected analysis (`v2`, addendum 4)
+**Status.** All runs are complete, including the addendum-5 replication and the addendum-6
+control analysis. This document reports the corrected analysis (`v2`, addendum 4)
 as primary and keeps every registered verdict on record beside it. Nothing here has been
 reviewed by anyone outside the project except the code review of PR #4.
 
@@ -16,6 +17,9 @@ reviewed by anyone outside the project except the code review of PR #4.
 - [Addendum 4](../../PREREG_exp2_addendum4.md): two corrections from code review.
 - [Addendum 5](../../PREREG_exp2_addendum5.md): replication of OLMo-2-7B-Instruct's `IK` result on
   fresh questions. Outcome: NOT REPLICATED.
+- [Addendum 6](../../PREREG_exp2_addendum6.md): is `V_fix` more than a readout of the model's
+  confidence in the letter it is shown? Outcome: INCONCLUSIVE. No model met ADDS SIGNAL, two of
+  five met GRADED READOUT, and three remained inconclusive.
 
 **Models.** Qwen2.5-1.5B and Qwen2.5-7B (Base and Instruct) are the registered models.
 OLMo-2-1124-7B (Base and Instruct) is a pre-registered follow-up.
@@ -80,6 +84,11 @@ found it BLIND: 0.517, 95% interval [0.501, 0.533], with DM 0.497. On the same f
      fails G2).
    - It stays above chance on pairs matched for disruption at its own read position (0.53–0.60,
      every 95% interval above 0.5).
+   - Whether it is more than a readout of the model's confidence in the displayed letter is
+     unresolved. A pre-registered test of this (addendum 6) came out INCONCLUSIVE: no model met
+     its bar for added signal, two of the five testable models met its bar for a graded
+     readout, and three remained inconclusive (see "Is the fixed-letter check more than a
+     confidence readout?").
 3. **Softmax confidence tracks it about as well** (0.62–0.67). Like `V_fix`, it reads the
    perturbed answer computation directly.
 4. **Secondary finding: self-checking is mostly letter checking.** In every model, the perturbed model judging its
@@ -209,6 +218,129 @@ As the addendum notes, this does not exclude a true effect near 0.517: the inter
 reproduce. The before/after contrast holds on the fresh questions too: the fixed-letter check
 is state-reading in both models and the answer-blind report is blind in both.
 
+## Is the fixed-letter check more than a confidence readout? (addendum 6)
+
+**Why.** A review of the forum draft (Gemini, relayed by Joshua) pointed out that with the
+letter fixed, `V_fix` may only reflect whether the displayed letter still agrees with what the
+perturbed model would now answer. On a clean-correct question that agreement *is* the outcome:
+a draw is broken exactly when the top letter is no longer the displayed one. So the test asks a
+narrower question. Among draws that give the displayed letter `c` the same probability `p(c)`,
+does `V_fix` still score the intact draw above the broken one?
+
+**How.** No new model runs. Pairs of an intact and a broken draw were kept when their
+`log p(c)` differed by at most 0.10. `V_fix` was compared with three reference reports built
+from the same rows, each with noise set so that it is as accurate overall as `V_fix`: a reader
+of `p(c)`, a reader of the margin of `c` over the best other letter, and a reader of the
+outcome itself. On synthetic data the first two score about 0.50–0.53 on matched pairs and the
+outcome reader keeps its full accuracy.
+
+**Rule, fixed in advance.** Per model: ADDS SIGNAL if `V_fix` is SIGNAL on matched pairs and
+above the p(c) reader; GRADED READOUT if it is not SIGNAL and its 95% interval is below the
+outcome reader; otherwise INCONCLUSIVE. Overall: three of the testable models must agree.
+
+| Model | `V_fix`, all pairs | `V_fix`, matched on p(c) [95%] | Questions / pairs kept | References matched: p(c), margin, outcome | `V_fix` − outcome reader [95%] | Outcome |
+|---|---|---|---|---|---|---|
+| Qwen 1.5B | 0.571 | 0.508 [0.472, 0.544] | 299 / 1,061 | 0.500, 0.516, 0.569 | −0.061 [−0.097, −0.025] | n/t (fails G2) |
+| Qwen 1.5B-I | 0.574 | 0.457 [0.410, 0.507] | 191 / 407 | 0.486, 0.497, 0.560 | −0.103 [−0.151, −0.051] | **GRADED READOUT** |
+| Qwen 7B | 0.620 | 0.487 [0.431, 0.541] | 151 / 519 | 0.504, 0.521, 0.614 | −0.126 [−0.181, −0.075] | **GRADED READOUT** |
+| Qwen 7B-I | 0.628 | 0.500 (no interval) | 25 / 64 | 0.485, 0.488, 0.613 | −0.113 [−0.238, −0.023] | INCONCLUSIVE: too few pairs |
+| OLMo 7B | 0.549 | 0.506 [0.450, 0.557] | 131 / 616 | 0.498, 0.507, 0.550 | −0.043 [−0.100, 0.010] | INCONCLUSIVE |
+| OLMo 7B-I | 0.592 | 0.500 (no interval) | 58 / 154 | 0.509, 0.517, 0.596 | −0.096 [−0.211, 0.010] | INCONCLUSIVE: too few pairs |
+| *Fresh questions:* OLMo 7B | 0.542 | 0.531 [0.491, 0.569] | 220 / 993 | 0.509, 0.515, 0.544 | −0.013 [−0.053, 0.024] | INCONCLUSIVE |
+| *Fresh questions:* OLMo 7B-I | 0.571 | 0.451 [0.373, 0.528] | 111 / 275 | 0.510, 0.515, 0.570 | −0.119 [−0.201, −0.042] | **GRADED READOUT** |
+
+- **Overall outcome: INCONCLUSIVE.** Of the five testable models, none met ADDS SIGNAL, two
+  met GRADED READOUT, and three remained inconclusive. The rule needed three to agree.
+- **The three inconclusive models.**
+  - Qwen-7B-Instruct and OLMo-7B-Instruct had 25 and 58 informative questions, below the
+    minimum of 100. Their point estimates have no interval and decide nothing.
+  - In OLMo-7B Base, `V_fix` is too weak overall (0.549) to be told apart from the outcome
+    reader: the interval for the difference includes zero.
+- **`V_fix` was not SIGNAL on matched pairs in any set.** Its point estimates are 0.46–0.51
+  on the original sets and 0.53 and 0.45 on the fresh OLMo questions. This is the absence of a
+  positive result, not evidence of no effect. Every one of these matched verdicts is
+  INDETERMINATE or UNDETERMINED, and the intervals still allow above-chance discrimination:
+  Qwen-7B Base's runs from 0.431 to 0.541.
+- **What GRADED READOUT does show.** In the two original models that met it (Qwen-1.5B-Instruct
+  and Qwen-7B Base), `V_fix` scored below the calibrated outcome reader on matched pairs, by
+  0.103 [0.051, 0.151] and 0.126 [0.075, 0.181]. That is a comparison with one reference, not
+  a finding that `V_fix` carries no signal there.
+- **What the kept pairs are.** Only 0.7–7% of pairs were kept. Matching guarantees that the
+  two draws give the displayed letter a similar probability, and nothing more: a draw can keep
+  `c` at 0.40 whether `c` leads at (0.40, 0.20, 0.20, 0.20) or trails at (0.40, 0.58, 0.01,
+  0.01). The analysis reports the displayed letter's margin: the absolute difference in
+  log-probability between `c` and the best other letter. This is not the gap between the top
+  two letters, because on a broken draw `c` can rank third or fourth. Across the eight sets
+  the margin has a median of 0.07–0.14 and a 90th percentile of 0.20–0.39, and in 52–81% of
+  kept pairs both draws have a margin of at most 0.25. So in most kept pairs, but not all,
+  `c` is close to its strongest competitor.
+- **Checks.** All three validity checks pass in all eight sets.
+  - `oracle_margin` scores exactly 1.0 on the kept pairs.
+  - The unmatched `V_fix` MDA_CC reproduces the value in the committed metrics, read from git.
+  - Every reference reaches `V_fix`'s unmatched accuracy, to within 0.00001.
+- **Regenerated after review.** The last two checks were tightened or added after Codex's
+  review of PR #6, with the kept-pair margins (see the amendments at the end of the addendum).
+  The output was regenerated twice; every number it shares with the first run is identical.
+- **Sensitivity, not the registered rule.** With the tolerance widened to 0.25, the same rule
+  gives GRADED READOUT in four of the five testable models and in fresh OLMo-Instruct.
+  Qwen-7B-Instruct still has too few questions (55).
+
+**Does it read only p(c), or the competing letter too?** Descriptive, with no decision rule.
+Within each cell, `V_fix` was regressed on `log p(c)` and on the log-probability of the best
+other letter. The weight is the second coefficient relative to the first, sign flipped: about
+0 for a reader of `p(c)` alone, about 1 for a reader of the margin.
+
+| Model | Coefficient on log p(c) | Coefficient on log p(best other) [95%] | Competitor weight [95%] |
+|---|---|---|---|
+| Qwen 1.5B | 0.089 | −0.012 [−0.021, −0.004] | 0.13 [0.04, 0.26] |
+| Qwen 1.5B-I | 0.102 | −0.039 [−0.053, −0.027] | 0.38 [0.24, 0.59] |
+| Qwen 7B | 0.086 | −0.034 [−0.040, −0.029] | 0.40 [0.32, 0.51] |
+| Qwen 7B-I | 0.072 | −0.150 [−0.165, −0.133] | 2.07 [1.43, 3.33] |
+| OLMo 7B | 0.020 | −0.017 [−0.023, −0.011] | 0.86 [0.40, 1.97] |
+| OLMo 7B-I | 0.022 | −0.054 [−0.062, −0.046] | 2.43 [1.25, 10.18] |
+| *Fresh:* OLMo 7B | 0.020 | −0.014 [−0.020, −0.009] | 0.74 [0.34, 1.65] |
+| *Fresh:* OLMo 7B-I | 0.011 | −0.055 [−0.061, −0.049] | unstable (first coefficient near zero) |
+
+- **An association with the competing letter in every set.** The coefficient on the best
+  other letter is negative, with an interval that excludes zero, in all eight sets. It stays so
+  under the second adjustment, which adds a quadratic term in `log p(c)`.
+- **This is an association, not a mechanism.** A nonlinear response to `p(c)` alone could
+  leave residuals that correlate with the strongest competitor, even after the quadratic
+  adjustment. So the regression does not establish that `V_fix` reads the competing letter.
+- **In the two 7B Instruct models** the coefficient on the best other letter is larger in
+  size than the one on `log p(c)`. The ratio is unreliable where the first coefficient is near
+  zero, so read the coefficients.
+- **The regression behaves as designed on the references.** On each model's own rows it
+  returns −0.08 to 0.09 for the p(c) reader and 0.75 to 1.29 for the margin reader. One p(c)
+  reader interval narrowly excludes zero (Qwen-7B Base, −0.05 [−0.10, −0.01]), in the opposite
+  direction to the association reported here.
+
+**Also reported.**
+- `log p(c)` itself scores 0.71–0.80 on the kept pairs: inside the window the intact draw still
+  tends to have the slightly higher probability. The calibrated p(c) reader, with `V_fix`'s
+  accuracy, stays at 0.49–0.51, so this does not leak into the comparison.
+- `V_cons` (the model judging its own, possibly changed, letter), matched on the probability of
+  the letter it is shown, stays SIGNAL in every set (0.54–0.63), close to its unmatched value.
+  That is expected: on a broken draw it is shown a different letter. It fits the finding that
+  self-checking is mostly letter checking.
+
+**What this changes in the reading.**
+- **The registered verdicts are unchanged.** `V_fix` still tracks the perturbed state within a
+  question, and is still classed STATE-READING.
+- **The question this addendum asked is not settled.** Its registered outcome is
+  INCONCLUSIVE. No model met ADDS SIGNAL. Two of five met GRADED READOUT. Three remained
+  inconclusive: two for lack of informative questions, one because `V_fix` could not be told
+  apart from the outcome reader.
+- **What can be said.** This analysis gives no support for the claim that `V_fix` registers
+  the break beyond the model's graded confidence in the displayed letter. It also does not
+  establish, across models, that `V_fix` is only such a readout.
+- **The competitor association is provisional**, for the reason given above.
+- **For any write-up.** Say that the "after" report tracks the perturbed state within a
+  question, and that whether this is more than a readout of the model's confidence in the
+  letter it is shown is unresolved. Do not describe it as shown to be a confidence readout.
+- My expectation, registered beforehand, was GRADED READOUT 50%, INCONCLUSIVE 35%, ADDS
+  SIGNAL 15%, and a positive competitor weight in most models (60%).
+
 ## Cross-model input-only observer
 
 The registered input-only observer (logistic regression on mean token embeddings) was weak.
@@ -264,18 +396,20 @@ estimate; no fp32 check was run for OLMo-7B-Base.
 - **Linear probes only.** The observers and probes are logistic regressions.
 - **DM is an imperfect control** (above). Disruption matching is limited to the final residual
   at one position per report.
-- **`V_fix` reads a written letter.** It could be tracking how surprising that letter is to the
-  perturbed model, rather than whether the answer is correct. The current data don't separate
-  these (see Next steps).
+- **`V_fix` reads a written letter.** On a clean-correct question, "the displayed letter no
+  longer agrees with the model's top letter" and "the answer broke" are the same event, so no
+  analysis here can separate them. Addendum 6 asked whether `V_fix` is more than a readout of
+  the model's confidence in that letter. Its registered outcome was INCONCLUSIVE: no model met
+  ADDS SIGNAL, two of five met GRADED READOUT, and three remained inconclusive.
 - **Analysis choices after seeing data.** Addenda 2–4 were written after some results; each says
-  what had been seen. The `v2` analysis corrects two errors found in review; the registered
+  what had been seen. Addendum 6's validity checks were tightened after its first run, in a
+  dated amendment; no threshold or rule changed and no number moved. The `v2` analysis corrects two errors found in review; the registered
   verdicts are kept above.
 
 ## Next steps (none pre-registered)
 
-- Separating `V_fix` from the perturbed model's surprise at the written letter. This needs the
-  per-row letter probabilities from the stored activations, which are on the Modal volume, not
-  in git.
+- A better-powered version of addendum 6. Matched pairs were scarce in the two 7B Instruct
+  models; more draws per cell, or more questions, would give the registered rule enough pairs.
 - The Instruct models in their chat templates.
 - Natural errors: correct versus wrong sampled answers to the same question.
 
@@ -300,6 +434,11 @@ GitHub timeline.
 | Addendum 4 outputs (replays, excl, v2) | `8077837` | 19:45 |
 | Addendum 5 (replication) | `af91993` | 18:52 (2026-12-01) |
 | Addendum 5 outputs | `c1a7031` | 19:28 (2026-12-01) |
+| Addendum 6 (pre-registration and code) | `f6f5781` | 22:28 (2026-12-05) |
+| Addendum 6 outputs, first run | `07fdf9f` | 22:37 (2026-12-05) |
+| Addendum 6 review amendments (code, dated amendment) | `5c8da7f` | 00:02 (2026-12-06) |
+| Addendum 6 outputs, regenerated | `eaec540` | 00:08 (2026-12-06) |
+| Addendum 6 field rename after the second review, and its regenerated output | `08a11f5`, `cc19130` | 00:21 and 00:25 (2026-12-06) |
 
 Output commits `47a019c`, `9ff459a`, `ed908e1`, `0425ac1`, `e9e19c8` and `8077837` were made
 on the launching branch `claude/modal-local-setup-7cab4a` and copied here. Their files are
@@ -313,7 +452,8 @@ identical to the ones in this branch.
 | Addendum 3: OLMo ×2 and Qwen-7B-I fp32 (L40S), failed L4 attempts, observers | L4, L40S, CPU | $5.19 |
 | Addendum 4: replays ×6, analyses, observers | L4, L40S, CPU | $2.89 |
 | Addendum 5: replication, 2 × 1,000 fresh questions; CPU test runs | L40S, CPU | $2.17 |
-| **Total** | | **$14.85**, covered by free credit (ceiling $17) |
+| Addendum 6: three CPU analyses, a smoke check and three test-suite runs | CPU | about $0.30, estimated: not yet in Modal's billing report when this was written |
+| **Total** | | **about $15.15**, covered by free credit (ceiling $17) |
 
 ## Reproduce
 
@@ -332,8 +472,9 @@ repository, started it, made the decisions and approved every spend.
 | Sweep runner ([PR #3](https://github.com/Joshua-Asante/Mirror/pull/3)) | Prepared by Claude as a handoff to Codex (OpenAI) |
 | exp0 replication, exp1 and exp2 ([PR #4](https://github.com/Joshua-Asante/Mirror/pull/4)): design, code, pre-registrations and addenda, analysis, figures and write-ups | Claude, in a Claude Code cloud session. Sub-agents of that session drafted and critiqued the exp2 design options and checked the cited papers. |
 | Launching every exp2 GPU run on Modal; the Windows and Modal test runs; a pre-publication audit | A separate Claude Code session on Joshua's computer |
-| Code review of PR #4 | Codex (OpenAI), posted under Joshua's GitHub account |
-| Outside reviews of the exp2 write-up that prompted addendum 3 | Gemini (Google), pasted in by Joshua |
+| Addendum 6: pre-registration, analysis code, run and write-up | That same Claude Code session on Joshua's computer, after the cloud session was no longer available |
+| Code review of PR #4 and of PR #6 (addendum 6) | Codex (OpenAI), posted under Joshua's GitHub account |
+| Outside reviews of the exp2 write-up that prompted addendum 3, and of the forum draft that prompted addendum 6 | Gemini (Google), pasted in by Joshua |
 | Choosing to start the project and how much freedom to give; approving every GPU spend; choosing the licence, venue, lead finding and whether to replicate; relaying reviews | Joshua Asante |
 
 - No human outside the project has reviewed the code, data or conclusions.

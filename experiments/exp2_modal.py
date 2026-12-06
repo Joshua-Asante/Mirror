@@ -5,6 +5,7 @@
     modal run experiments/exp2_modal.py --model qwen1.5b-instruct --dtype float32   # fp32 robustness run
     modal run experiments/exp2_modal.py --model qwen7b-instruct --dtype float32 --gpu L40S   # 7B fp32 (addendum 3)
     modal run experiments/exp2_modal.py --observer-pairs qwen7b-instruct:qwen1.5b-instruct   # -> cross_observer_qwen.json
+    modal run experiments/exp2_modal.py --pcmatch all                                        # addendum 6 -> pc_matched.json
 
 Stages: download (CPU) -> extract (one L4 GPU, chunked and resumable) -> analyze (CPU).
 Weights, datasets and per-chunk activations live on the Volume `mirror-cache`; only the compact
@@ -121,10 +122,52 @@ def observer(pairs: str, exclude: bool = False):
     return json.loads(json.dumps(out, default=float))
 
 
+# addendum 6: the registered (model, stage) sets. "test" is each model's original test set (bf16);
+# "testrep" is the addendum-5 fresh questions.
+PC_REGISTERED = ("qwen1.5b-base:test,qwen1.5b-instruct:test,qwen7b-base:test,qwen7b-instruct:test,"
+                 "olmo2-7b-base:test,olmo2-7b-instruct:test,olmo2-7b-base:testrep,olmo2-7b-instruct:testrep")
+
+
+@app.function(image=image, volumes={"/cache": volume}, cpu=4, memory=16384, timeout=3600)
+def pc_control(jobs: str, baselines: dict | None = None, smoke: bool = False):
+    """Addendum 6: V_fix on pairs matched on the model's own probability of the displayed letter.
+    jobs: "model:stage,model:stage". baselines: {"model|stage": the committed unmatched V_fix
+    MDA_CC}, read from git by the launcher; a set without one is INVALID unless smoke."""
+    import json
+
+    from experiments.exp2 import plan_for, position_dependent_ids
+    from experiments.exp2_pcmatch import RULE, overall, pc_matched, summary
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    excluded = position_dependent_ids()
+    models = {}
+    for m, s in (tuple(j.split(":")) for j in jobs.split(",")):
+        models[f"{m}|{s}"] = pc_matched(_dir(m, smoke, "bfloat16"), plan_for(m, smoke), s, excluded,
+                                        baseline_mda_cc=(baselines or {}).get(f"{m}|{s}"), require_baseline=not smoke)
+    res = {"rule": RULE, "jobs": jobs, "models": models, "overall": overall(models), "summary": summary(models)}
+    return json.loads(json.dumps(res, default=float))
+
+
+def committed_baselines(jobs: str) -> tuple[dict, dict]:
+    """The unmatched V_fix MDA_CC for each "model:stage", read from the metrics files committed
+    at git HEAD (not from the working tree, and not from the Modal volume)."""
+    import json
+    import subprocess
+    vals, src = {}, {}
+    for m, s in (tuple(j.split(":")) for j in jobs.split(",")):
+        path = f"results/exp2/{m}/" + ("metrics_excl.json" if s == "test" else "metrics_rep.json")
+        try:
+            d = json.loads(subprocess.check_output(["git", "show", "HEAD:" + path]).decode("utf-8"))
+            vals[f"{m}|{s}"] = d["reports"]["V_fix"]["mda_cc"]["mda"]
+            src[f"{m}|{s}"] = path
+        except Exception:
+            pass  # no baseline: the remote marks that set INVALID
+    return vals, src
+
+
 @app.local_entrypoint()
 def main(model: str = "", smoke: bool = False, stages: str = "download,extract,analyze", dtype: str = "bfloat16",
          spawn: bool = False, gpu: str = GPU, observer_pairs: str = "", observer_out: str = "",
-         variant: str = "registered"):
+         variant: str = "registered", pcmatch: str = ""):
     """Stages: download, extract, tdelta (addendum 4: replay test rows to record disruption at every
     read position), testrep (addendum 5: the test design on fresh items), analyze.
     --variant registered|excl|v2|rep selects the analysis (addenda 4 and 5)."""
@@ -132,6 +175,28 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
     dropped local connection cannot cancel the GPU call. Check progress with `modal app logs <app-id>`;
     run `--stages analyze` once the app has stopped."""
     assert dtype in ("bfloat16", "float32") and gpu in RATE_PER_HOUR
+    if pcmatch:  # addendum 6. "all" writes results/exp2/pc_matched.json; anything else only prints
+        import json
+        import subprocess
+        if pcmatch == "smoke":
+            res = pc_control.remote("qwen1.5b-instruct:test", None, True)
+        else:
+            jobs = PC_REGISTERED if pcmatch == "all" else pcmatch
+            baselines, src = committed_baselines(jobs)
+            res = pc_control.remote(jobs, baselines, False)
+            res["baseline_source"] = {"git_rev": "HEAD", "paths": src}
+        text = res.pop("summary")
+        if pcmatch == "all":
+            try:
+                res["launch_git_sha"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+            except Exception:
+                pass
+            os.makedirs(os.path.join("results", "exp2"), exist_ok=True)
+            with open(os.path.join("results", "exp2", "pc_matched.json"), "w", encoding="utf-8") as f:
+                json.dump(res, f, indent=1)
+            print("wrote results/exp2/pc_matched.json")
+        print(text.encode("ascii", "replace").decode("ascii"))
+        return
     if observer_pairs:
         import json
         name = observer_out or observer_filename(observer_pairs)
