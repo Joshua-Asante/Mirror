@@ -49,14 +49,14 @@
       "q75": -0.056243896484375,
       "q90": -0.021572113037109375
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.02373809814453125,
       "q25": 0.05374956130981445,
       "q50": 0.11691474914550781,
       "q75": 0.21856021881103516,
       "q90": 0.34280662536621104
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.6022620169651273
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.6022620169651273
     },
     "references": {
      "pc_reader": {
@@ -224,14 +224,14 @@
       "q75": -0.06879234313964844,
       "q90": -0.026479721069335938
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.027566337585449224,
       "q25": 0.07323408126831055,
       "q50": 0.1611804962158203,
       "q75": 0.2894582748413086,
       "q90": 0.4305400848388672
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.43576900412492636
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.43576900412492636
     },
     "references": {
      "pc_reader": {
@@ -506,14 +506,14 @@
       "q75": -0.0490264892578125,
       "q90": -0.021500778198242153
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.02268810272216797,
       "q25": 0.05870819091796875,
       "q50": 0.14103126525878906,
       "q75": 0.25914955139160156,
       "q90": 0.3865795135498048
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.5184275184275184
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.5184275184275184
     },
     "references": {
      "pc_reader": {
@@ -681,14 +681,14 @@
       "q75": -0.07388877868652344,
       "q90": -0.029087066650390625
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.030351638793945312,
       "q25": 0.08454322814941406,
       "q50": 0.18187713623046875,
       "q75": 0.32569122314453125,
       "q90": 0.477199935913086
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.3610503282275711
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.3610503282275711
     },
     "references": {
      "pc_reader": {
@@ -963,14 +963,14 @@
       "q75": -0.035498619079589844,
       "q90": -0.013196945190429688
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.017139434814453125,
       "q25": 0.04168081283569336,
       "q50": 0.09778594970703125,
       "q75": 0.1858668327331543,
       "q90": 0.31926670074462926
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.6994219653179191
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.6994219653179191
     },
     "references": {
      "pc_reader": {
@@ -1138,14 +1138,14 @@
       "q75": -0.05926322937011719,
       "q90": -0.024097442626953125
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.027642250061035156,
       "q25": 0.06613922119140625,
       "q50": 0.14568042755126953,
       "q75": 0.2669243812561035,
       "q90": 0.4054231643676758
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.5145691258524488
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.5145691258524488
     },
     "references": {
      "pc_reader": {
@@ -1412,14 +1412,14 @@
       "q75": -0.020689010620117188,
       "q90": -0.004177093505859375
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.008668899536132812,
       "q25": 0.028476238250732422,
       "q50": 0.07189178466796875,
       "q75": 0.12877702713012695,
       "q90": 0.19964027404785153
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.8125
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.8125
     },
     "references": {
      "pc_reader": {
@@ -1539,14 +1539,14 @@
       "q75": -0.03328895568847656,
       "q90": -0.008668899536132812
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.01389751434326172,
       "q25": 0.04453277587890625,
       "q50": 0.11836814880371094,
       "q75": 0.24560117721557617,
       "q90": 0.38093929290771494
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.5408163265306123
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.5408163265306123
     },
     "references": {
      "pc_reader": {
@@ -1797,14 +1797,14 @@
       "q75": -0.04062843322753906,
       "q90": -0.015780389308929443
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.016695308685302737,
       "q25": 0.045250654220581055,
       "q50": 0.10037457942962646,
       "q75": 0.18133163452148438,
       "q90": 0.2860679984092714
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.7272727272727273
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.7272727272727273
     },
     "references": {
      "pc_reader": {
@@ -1972,14 +1972,14 @@
       "q75": -0.05595755577087402,
       "q90": -0.023476839065551758
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.023476839065551758,
       "q25": 0.06171080470085144,
       "q50": 0.1371205449104309,
       "q75": 0.24778780341148376,
       "q90": 0.37694066166877754
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.5358049771457593
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.5358049771457593
     },
     "references": {
      "pc_reader": {
@@ -2246,14 +2246,14 @@
       "q75": -0.04914999008178711,
       "q90": -0.026998519897460885
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.02520751953125,
       "q25": 0.0543520450592041,
       "q50": 0.1048727035522461,
       "q75": 0.22298955917358398,
       "q90": 0.33782434463500977
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.6038961038961039
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.6038961038961039
     },
     "references": {
      "pc_reader": {
@@ -2381,14 +2381,14 @@
       "q75": -0.0656576156616211,
       "q90": -0.030554771423339844
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.03049468994140625,
       "q25": 0.07806110382080078,
       "q50": 0.1694025993347168,
       "q75": 0.30068373680114746,
       "q90": 0.4300437927246095
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.4305835010060362
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.4305835010060362
     },
     "references": {
      "pc_reader": {
@@ -2663,14 +2663,14 @@
       "q75": -0.03155314922332764,
       "q90": -0.011071085929870605
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.01442033052444458,
       "q25": 0.04255840182304382,
       "q50": 0.09784683585166931,
       "q75": 0.18230697512626648,
       "q90": 0.27588099241256714
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.7502517623363545
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.7502517623363545
     },
     "references": {
      "pc_reader": {
@@ -2838,14 +2838,14 @@
       "q75": -0.045423269271850586,
       "q90": -0.016130924224853516
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.022142767906188965,
       "q25": 0.060860246419906616,
       "q50": 0.13751119375228882,
       "q75": 0.2505839765071869,
       "q90": 0.3654692471027374
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.5272612669398046
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.5272612669398046
     },
     "references": {
      "pc_reader": {
@@ -3120,14 +3120,14 @@
       "q75": -0.04340791702270508,
       "q90": -0.01903209686279297
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.022247695922851567,
       "q25": 0.04882621765136719,
       "q50": 0.11200332641601562,
       "q75": 0.21676158905029297,
       "q90": 0.34316635131835954
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.6436363636363637
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.6436363636363637
     },
     "references": {
      "pc_reader": {
@@ -3295,14 +3295,14 @@
       "q75": -0.054576873779296875,
       "q90": -0.025495529174804688
      },
-     "top_two_gap_abs": {
+     "displayed_letter_margin_abs": {
       "q10": 0.03330802917480469,
       "q25": 0.07109379768371582,
       "q50": 0.1615743637084961,
       "q75": 0.28311634063720703,
       "q90": 0.43217563629150396
      },
-     "share_of_pairs_with_both_gaps_at_most_0.25": 0.447
+     "share_of_pairs_with_both_margins_at_most_0.25": 0.447
     },
     "references": {
      "pc_reader": {
@@ -3557,5 +3557,5 @@
    "olmo2-7b-instruct|testrep": "results/exp2/olmo2-7b-instruct/metrics_rep.json"
   }
  },
- "launch_git_sha": "5c8da7f95117a3d8b3286df19e7d4f46e0db6007"
+ "launch_git_sha": "08a11f5ada1c828757c11a80c9f6886eb6263c1d"
 }
