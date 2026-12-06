@@ -54,7 +54,8 @@ pre-registered before it ran, including the corrections and follow-ups.
   sub-test at 0.497.
 
 The model's output confidence (max softmax over the four letters) does about as well as the
-"after" report (0.62–0.67). Both read the perturbed answer computation directly. Linear probes
+"after" report (0.62–0.67). Softmax is read directly off the perturbed answer distribution; the "after" check is a
+separate judgement, made with the position where that distribution was computed in its context. Linear probes
 on the residual stream at the report position were blind (0.49–0.52), including probes trained
 on noisy examples and with a within-question ranking loss.
 
