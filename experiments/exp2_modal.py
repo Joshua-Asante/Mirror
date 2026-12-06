@@ -163,20 +163,21 @@ def rdd_control(jobs: str, smoke: bool = False):
     import numpy as np
 
     from experiments.exp2 import load_stage, plan_for, position_dependent_ids
-    from experiments.exp2_rdd import RULE, evaluate_rows, overall, rows_from_stage, summary
+    from experiments.exp2_rdd import assemble, evaluate_rows, rows_from_stage, set_seed, summary
     os.environ["HF_HUB_OFFLINE"] = "1"
     excluded = position_dependent_ids()
-    models, rows = {}, {}
+    models, arrays, rows = {}, {}, {}
     for m, s in (tuple(j.split(":")) for j in jobs.split(",")):
         out, P = _dir(m, smoke, "bfloat16"), plan_for(m, smoke)
         calib = json.load(open(os.path.join(out, "calib.json"), encoding="utf-8"))
         Z = rows_from_stage(load_stage(os.path.join(out, s)), excluded, len(calib["layers"]), P["K"])
-        models[f"{m}|{s}"] = evaluate_rows(Z, P)
-        models[f"{m}|{s}"]["stage"] = s
+        models[f"{m}|{s}"] = evaluate_rows(Z, P, set_seed(f"{m}|{s}"))
+        arrays[f"{m}|{s}"] = Z
         buf = io.BytesIO()
         np.savez_compressed(buf, **Z)
         rows[f"{m}|{s}"] = buf.getvalue()
-    res = {"rule": RULE, "jobs": jobs, "models": models, "overall": overall(models), "summary": summary(models)}
+    res = assemble(models, arrays)
+    res.update({"jobs": jobs, "summary": summary(models)})
     return {"result": json.loads(json.dumps(res, default=float)), "rows": rows}
 
 

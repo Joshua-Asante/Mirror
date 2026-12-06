@@ -9,7 +9,7 @@ PowerShell, set `$env:PYTHONIOENCODING = "utf-8"` first.
 pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 pip install -r requirements.txt
 python -m scripts.fetch_test_fixtures      # two tokenizers at pinned revisions, a few MB
-python -m pytest -q -rs                    # 50 tests; -rs lists any skips
+python -m pytest -q -rs                    # 53 tests; -rs lists any skips
 ```
 
 Without the fixtures, the tokenizer-dependent tests in `tests/test_exp2.py` skip rather than
@@ -89,7 +89,8 @@ python -m experiments.exp2_pcmatch                     # prints the summary agai
 # addendum 7: discontinuity test at the flip (CPU only). Also writes the per-row arrays
 # results/exp2/<model>/rows_<stage>.npz (float32), from which the analysis is computed
 modal run experiments/exp2_modal.py --rdd all          # writes results/exp2/rdd.json
-python -m experiments.exp2_rdd --from-rows             # recomputes from the committed arrays, no Modal needed
+python -m experiments.exp2_rdd --from-rows             # recomputes everything from the committed arrays and compares
+python -m experiments.exp2_rdd --write-from-rows       # regenerates rdd.json from those arrays (no Modal)
 python -m experiments.figures rdd                      # figures/rdd_V_fix.png, rdd_IK.png
 ```
 

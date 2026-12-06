@@ -146,3 +146,71 @@ def test_smoke_sized_inputs_run_without_error():
     Tx, IK = rng.standard_normal((n, r, 4)), rng.standard_normal((n, r))
     res = evaluate(L, gold, Tx, IK, SMOKE, nl, 1.0)
     assert res["V_fix"]["verdict"] == UND and json.dumps(res, default=float)
+
+
+# ---- amendment of 2026-12-06: seeds, shared questions, verification ---------------------------
+
+def _write_sets(root, keys, ids_of):
+    import os
+    for i, k in enumerate(keys):
+        rng, gold, L = synthetic(20 + i, n=len(ids_of[k]))
+        rv = running_variable(L, gold)
+        V = 0.3 * np.tanh(rv["m"] / 2) + rng.standard_normal(rv["m"].shape) * 0.5
+        Tx, IK = as_reports(rng, gold, L, V)
+        T = {"letters": L.astype(np.float32), "gold": gold, "ids": np.array(ids_of[k]), "IK": IK.astype(np.float32),
+             "IK_mass": np.zeros_like(IK, dtype=np.float32)}
+        for j, X in enumerate("ABCD"):
+            T["T_" + X] = Tx[..., j].astype(np.float32)
+            T[f"T_{X}_mass"] = np.zeros_like(IK, dtype=np.float32)
+        m, s = k.split("|")
+        os.makedirs(os.path.join(root, m), exist_ok=True)
+        np.savez_compressed(os.path.join(root, m, f"rows_{s}.npz"), **rows_from_stage(T, set(), N_LAYERS, K))
+
+
+def test_verify_catches_edits_to_any_field_and_missing_sets(tmp_path):
+    import os
+    from experiments.exp2_rdd import recompute, verify
+    keys = ("m1|test", "m2|test", "m3|test")
+    ids = {k: [f"q{i}" for i in range(300)] for k in keys}
+    _write_sets(str(tmp_path), keys, ids)
+    fast = dict(P, n_boot=60)
+    ref = recompute(str(tmp_path), keys, fast, 60)
+    assert ref["overall"]["pooled"] is not None and "shared_question_sensitivity" in ref
+    path = os.path.join(str(tmp_path), "rdd.json")
+
+    def check(d):
+        json.dump(d, open(path, "w"))
+        return verify(str(tmp_path), keys, fast, 60)
+    assert check(ref) == []
+    edited = json.loads(json.dumps(ref)); edited["models"]["m1|test"]["descriptive"]["V_cons"]["rho"] += 0.01
+    assert any("m1|test" in p for p in check(edited))
+    edited = json.loads(json.dumps(ref)); edited["overall"]["outcome"] = "STEP"
+    assert any("overall" in p for p in check(edited))
+    edited = json.loads(json.dumps(ref)); edited["models"]["m2|test"]["bins"]["V_fix"]["mean"][5] = 9.0
+    assert any("m2|test" in p for p in check(edited))
+    edited = json.loads(json.dumps(ref)); del edited["models"]["m3|test"]
+    assert any("registered sets" in p for p in check(edited))
+
+
+def test_sets_get_distinct_bootstrap_streams_and_registered_list_matches_the_launcher():
+    import ast
+    from experiments.exp2_rdd import REGISTERED, set_seed
+    assert len({set_seed(k) for k in REGISTERED}) == len(REGISTERED)
+    src = open("experiments/exp2_modal.py", encoding="utf-8").read()
+    node = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Assign)
+                and getattr(n.targets[0], "id", "") == "PC_REGISTERED")
+    launcher = tuple(j.replace(":", "|") for j in ast.literal_eval(node.value).split(","))
+    assert launcher == REGISTERED
+
+
+def test_shared_question_bootstrap_uses_ids_jointly(tmp_path):
+    from experiments.exp2_rdd import load_rows, shared_question_sensitivity
+    keys = ("a|test", "b|test", "c|test")
+    ids = {"a|test": [f"q{i}" for i in range(300)], "b|test": [f"q{i}" for i in range(300)],
+           "c|test": [f"q{i}" for i in range(150, 450)]}
+    _write_sets(str(tmp_path), keys, ids)
+    rows = {k: load_rows(k, str(tmp_path)) for k in keys}
+    r = shared_question_sensitivity(rows, keys, n_boot=50)
+    # the union is over clean-correct questions only, so at most the 450 ids, more than any one set
+    assert 300 < r["n_questions_union"] <= 450 and r["rho_ci90"][0] < r["rho_ci90"][1]
+    assert r["verdict_by_the_same_rule"] in (SMOOTH, INDET)

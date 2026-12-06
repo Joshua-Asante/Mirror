@@ -207,3 +207,45 @@ modal run experiments/exp2_modal.py --rdd all      # writes results/exp2/rdd.jso
 python -m experiments.exp2_rdd --from-rows         # recompute from git and compare
 python -m experiments.figures rdd                  # results/exp2/figures/rdd_V_fix.png, rdd_IK.png
 ```
+
+## Amendment, 2026-12-06 (after the result, following Codex's review of PR #7)
+
+This amendment was written after the registered output (`rdd.json` at commit `8999790`) had been
+seen. The rule, thresholds, bandwidths, sets, estimator and validity checks are unchanged.
+
+1. **Bootstrap streams.**
+   - **Before:** every set's bootstrap used seed 0. The pooled interval averages the per-set
+     bootstrap draws index by index, and the rule above describes those draws as independent.
+     With a shared seed they were not independently drawn streams.
+   - **After:** each set's seed is now derived from its name (`set_seed`: the first 8 hex
+     digits of the SHA-256 of "model|stage"). This is applied to every estimate in that set.
+2. **Shared-question sensitivity.** Reported, not part of the rule.
+   - The testable original sets share questions: the four 7B sets use the same question ids,
+     and these are a subset of the 1.5B sets'.
+   - So a second pooled interval resamples question ids from the union of the pooled sets
+     (2,000 resamples, seed 0) and uses each sampled id, with its multiplicity, in every set
+     that contains it.
+   - It is classed by the same rule, for information only.
+3. **Verification.** `python -m experiments.exp2_rdd --from-rows` now checks three things:
+   - that `rdd.json` holds exactly the registered sets;
+   - every per-set field, compared with the full recomputation;
+   - the overall result and the sensitivity, also recomputed.
+4. **Regenerated output.** `rdd.json` was regenerated from the committed per-row arrays with
+   `python -m experiments.exp2_rdd --write-from-rows`. Those arrays are the ones the registered
+   Modal run evaluated, and that run's results were reproduced from them to 1e-9 before this
+   change.
+
+**What changed in the output.**
+- The pooled ρ is still +0.00 and SMOOTH.
+  - Before: 90% interval [−0.140, +0.123], 95% interval [−0.168, +0.147].
+  - After: 90% interval [−0.139, +0.115], 95% interval [−0.172, +0.137].
+- The shared-question sensitivity gives a 90% interval of [−0.135, +0.127], also SMOOTH.
+- No per-model outcome, `V_fix` verdict, sensitivity verdict, placebo verdict, bias benchmark
+  verdict or `V_cons` verdict changed.
+- Three descriptive `IK` verdicts changed, all on gaps whose intervals sit at or near zero:
+
+  | Set | Before | After |
+  |---|---|---|
+  | `olmo2-7b-base\|test` | STEP | INDETERMINATE (95% interval for ρ now reaches −0.10) |
+  | `qwen1.5b-base\|test` | UNDETERMINED | INDETERMINATE |
+  | `qwen7b-instruct\|test` | INDETERMINATE | UNDETERMINED |

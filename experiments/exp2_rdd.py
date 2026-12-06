@@ -15,6 +15,7 @@ and a bootstrap over questions. numpy only.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -34,7 +35,10 @@ MIN_INPUTS = 100             # questions with intact and broken draws in one cel
 BINS = np.round(np.arange(-1.5, 1.5001, 0.1), 10)   # bin edges for the descriptive figure
 STEP, SMOOTH, INDET, UND, NT, INVALID = "STEP", "SMOOTH", "INDETERMINATE", "UNDETERMINED", "NOT TESTABLE", "INVALID"
 MIXED = "MIXED"
-# The registered (model, stage) sets are the addendum-6 ones (experiments/exp2_modal.py, RDD_REGISTERED).
+# The registered (model, stage) sets: the addendum-6 ones (experiments/exp2_modal.py, PC_REGISTERED).
+REGISTERED = ("qwen1.5b-base|test", "qwen1.5b-instruct|test", "qwen7b-base|test", "qwen7b-instruct|test",
+              "olmo2-7b-base|test", "olmo2-7b-instruct|test", "olmo2-7b-base|testrep", "olmo2-7b-instruct|testrep")
+N_BOOT_SHARED = 2000         # the shared-question sensitivity bootstrap (amendment of 2026-12-06)
 ROW_KEYS = ("letters", "T_A", "T_B", "T_C", "T_D", "T_A_mass", "T_B_mass", "T_C_mass", "T_D_mass", "IK", "IK_mass")
 
 
@@ -170,8 +174,15 @@ def binned(des: Design, score) -> dict:
     return out
 
 
-def evaluate(letters, gold, Tx, IK, P: dict, n_layers: int, T_mass: float = 1.0) -> dict:
-    """letters [N, R, 4], Tx [N, R, 4] (verdict log-odds for each written letter), IK [N, R]."""
+def set_seed(key: str) -> int:
+    """The bootstrap seed of one "model|stage" set: distinct streams per set, so the per-model
+    bootstraps are independent as the pooled rule assumes (amendment of 2026-12-06)."""
+    return int(hashlib.sha256(key.encode()).hexdigest()[:8], 16)
+
+
+def evaluate(letters, gold, Tx, IK, P: dict, n_layers: int, T_mass: float = 1.0, seed: int = 0) -> dict:
+    """letters [N, R, 4], Tx [N, R, 4] (verdict log-odds for each written letter), IK [N, R] or
+    None (addendum 8's rows have no IK)."""
     N, R = letters.shape[:2]
     K, nb = P["K"], P["n_boot"]
     assert R == 2 + 2 * n_layers * K, f"unexpected row count {R}"
@@ -183,19 +194,22 @@ def evaluate(letters, gold, Tx, IK, P: dict, n_layers: int, T_mass: float = 1.0)
     des = Design(rv["m"], rv["corr"], rv["cc_in"], cells)
     agree = float(((des.m > 0) == (des.D > 0)).mean()) if des.m.size else None
 
-    res = {"V_fix": estimate(des, V_fix, nb, keep_boot=True)}
-    res["sensitivity"] = {f"h{h}_p{p}": estimate(des, V_fix, nb, h, p) for h, p in SENS}
-    res["placebo"] = {f"cutoff{c:+.1f}": estimate(des, V_fix, nb, H, DEGREE, c, side=int(np.sign(c))) for c in PLACEBO}
+    res = {"V_fix": estimate(des, V_fix, nb, keep_boot=True, seed=seed)}
+    res["sensitivity"] = {f"h{h}_p{p}": estimate(des, V_fix, nb, h, p, seed=seed) for h, p in SENS}
+    res["placebo"] = {f"cutoff{c:+.1f}": estimate(des, V_fix, nb, H, DEGREE, c, side=int(np.sign(c)), seed=seed)
+                      for c in PLACEBO}
     # a smooth but nonlinear function of the state, estimated the same way: the bias benchmark
-    res["log_pc_benchmark"] = estimate(des, rv["lp_c"], nb)
+    res["log_pc_benchmark"] = estimate(des, rv["lp_c"], nb, seed=seed)
     # mechanical checks of the estimator on the model's own rows
     t_out = estimate(des, rv["corr"].astype(np.float64), 0)
     t_m = estimate(des, rv["m"], 0)
     res["checks"] = {"outcome_reader_rho": t_out["rho"], "margin_reader_tau": t_m["tau"],
                      "cutoff_agrees_with_argmax": agree}
-    res["descriptive"] = {"V_cons": estimate(des, V_cons, nb), "IK": estimate(des, IK, nb)}
-    res["bins"] = {"V_fix": binned(des, V_fix), "V_cons": binned(des, V_cons), "IK": binned(des, IK),
-                   "log_pc": binned(des, rv["lp_c"])}
+    res["descriptive"] = {"V_cons": estimate(des, V_cons, nb, seed=seed)}
+    res["bins"] = {"V_fix": binned(des, V_fix), "V_cons": binned(des, V_cons), "log_pc": binned(des, rv["lp_c"])}
+    if IK is not None:
+        res["descriptive"]["IK"] = estimate(des, IK, nb, seed=seed)
+        res["bins"]["IK"] = binned(des, IK)
     clean_auroc_V = auroc(V_cons[:, 0], rv["corr"][:, 0])
     res["gate_G2_V"] = bool(T_mass >= 0.8 and clean_auroc_V >= 0.55)
     res["clean"] = {"n": int(N), "n_clean_correct": int(rv["cc_in"].sum()), "T_mass": float(T_mass),
@@ -268,15 +282,87 @@ def rows_from_stage(T: dict, excluded: set, n_layers: int, K: int) -> dict:
     return out
 
 
-def evaluate_rows(Z: dict, P: dict) -> dict:
-    """Apply the addendum-4 exclusion and evaluate from per-row arrays."""
+def _prepare(Z: dict):
+    """Apply the addendum-4 exclusion to per-row arrays."""
     keep = ~np.asarray(Z["position_dependent"], dtype=bool)
     Tx = np.stack([np.asarray(Z["T_" + L])[keep] for L in "ABCD"], -1)
     T_mass = float(np.mean([np.exp(np.asarray(Z[f"T_{L}_mass"])[keep][:, 0]).mean() for L in "ABCD"]))
-    res = evaluate(np.asarray(Z["letters"])[keep], np.asarray(Z["gold"])[keep], Tx, np.asarray(Z["IK"])[keep],
-                   dict(P, K=int(Z["K"])), int(Z["n_layers"]), T_mass)
+    return keep, np.asarray(Z["letters"])[keep], np.asarray(Z["gold"])[keep], Tx, T_mass
+
+
+def evaluate_rows(Z: dict, P: dict, seed: int = 0) -> dict:
+    """Apply the addendum-4 exclusion and evaluate from per-row arrays."""
+    keep, letters, gold, Tx, T_mass = _prepare(Z)
+    res = evaluate(letters, gold, Tx, np.asarray(Z["IK"])[keep], dict(P, K=int(Z["K"])), int(Z["n_layers"]), T_mass, seed)
     res["n_excluded"] = int((~keep).sum())
     return res
+
+
+def shared_question_sensitivity(rows: dict, keys, n_boot: int = N_BOOT_SHARED, seed: int = 0) -> dict:
+    """Sensitivity for the pooled rho (amendment of 2026-12-06): the testable original sets share
+    questions (the four 7B sets have the same ids, a subset of the 1.5B sets'), so resample
+    question ids from their union and use each sampled id, with its multiplicity, in every set
+    that contains it. rows: {"model|stage": per-row arrays}."""
+    stats = {}
+    for k in keys:
+        keep, letters, gold, Tx, _ = _prepare(rows[k])
+        rv = running_variable(letters, gold)
+        N, R = letters.shape[:2]
+        V_fix = np.asarray(Tx, dtype=np.float64)[np.arange(N)[:, None], np.arange(R)[None, :], rv["c"][:, None]]
+        des = Design(rv["m"], rv["corr"], rv["cc_in"], cells_of(int(rows[k]["n_layers"]), int(rows[k]["K"])))
+        Y = des.Y(V_fix)
+        A, b, _ = des.jump_stats(Y, H, DEGREE)
+        G, g = des.gap_stats(Y)
+        stats[k] = (np.asarray(rows[k]["ids"]).astype(str)[keep][des.q], A, b, G, g)
+    union = np.array(sorted(set().union(*[set(v[0]) for v in stats.values()])))
+    pos = {k: {q: i for i, q in enumerate(v[0])} for k, v in stats.items()}
+    rng = np.random.default_rng(seed)
+    draws = []
+    for _ in range(n_boot):
+        count = np.bincount(rng.integers(0, len(union), len(union)), minlength=len(union))
+        rhos = []
+        for k, (ids, A, b, G, g) in stats.items():
+            w = np.zeros(len(ids))
+            for qi in np.flatnonzero(count):
+                i = pos[k].get(union[qi])
+                if i is not None:
+                    w[i] = count[qi]
+            t = _solve(np.einsum("n,npq->pq", w, A), np.einsum("n,np->p", w, b))
+            gg = _solve(np.einsum("n,npq->pq", w, G), np.einsum("n,np->p", w, g))
+            rhos.append(t / gg if gg else np.nan)
+        draws.append(np.mean(rhos))
+    draws = np.array(draws)
+    q = lambda a: [float(np.nanquantile(draws, a / 2)), float(np.nanquantile(draws, 1 - a / 2))]
+    out = {"sets": sorted(keys), "n_questions_union": int(len(union)), "n_boot": n_boot,
+           "rho_ci95": q(0.05), "rho_ci90": q(0.10)}
+    out["verdict_by_the_same_rule"] = classify_jump(dict(out, rho=float(np.mean(
+        [_solve(A.sum(0), b.sum(0)) / _solve(G.sum(0), g.sum(0)) for _, A, b, G, g in stats.values()]))))
+    return out
+
+
+def assemble(models: dict, rows: dict, n_boot_shared: int = N_BOOT_SHARED) -> dict:
+    """The rdd.json content: per-set results, the registered overall rule, and the
+    shared-question sensitivity over the sets the overall rule pooled."""
+    o = overall(models)
+    res = {"rule": RULE, "models": models, "overall": o}
+    if o.get("pooled"):
+        res["shared_question_sensitivity"] = shared_question_sensitivity(rows, o["pooled"]["sets"], n_boot_shared)
+    return res
+
+
+def load_rows(key: str, root: str = os.path.join("results", "exp2")) -> dict:
+    m, s = key.split("|")
+    return dict(np.load(os.path.join(root, m, f"rows_{s}.npz")))
+
+
+def recompute(root: str = os.path.join("results", "exp2"), keys=REGISTERED, plan: dict | None = None,
+              n_boot_shared: int = N_BOOT_SHARED) -> dict:
+    """Every registered set from the committed per-row arrays, with the registered seeds.
+    plan / n_boot_shared: overrides for tests only."""
+    from experiments.exp2 import plan_for
+    rows = {k: load_rows(k, root) for k in keys}
+    models = {k: evaluate_rows(rows[k], plan or plan_for(k.split("|")[0], False), set_seed(k)) for k in keys}
+    return json.loads(json.dumps(assemble(models, rows, n_boot_shared), default=float))
 
 
 # ---- reporting -----------------------------------------------------------------------------------
@@ -313,23 +399,42 @@ def close(a, b, tol: float = 1e-9) -> bool:
     return a == b
 
 
-def _from_rows(path: str = os.path.join("results", "exp2", "rdd.json")) -> int:
-    """Recompute every set from the committed per-row arrays; report any difference from rdd.json."""
-    from experiments.exp2 import plan_for
-    d = json.load(open(path, encoding="utf-8"))
-    bad = 0
-    for key, ref in d["models"].items():
-        m, s = key.split("|")
-        Z = dict(np.load(os.path.join("results", "exp2", m, f"rows_{s}.npz")))
-        r = json.loads(json.dumps(evaluate_rows(Z, plan_for(m, False)), default=float))
-        same = all(close(r[k], ref[k]) for k in ("V_fix", "sensitivity", "placebo", "log_pc_benchmark", "checks", "outcome"))
-        bad += not same
-        print(f"{key:30s} {'identical' if same else 'DIFFERS'}  {r['outcome']}")
-    return bad
+def verify(root: str = os.path.join("results", "exp2"), keys=REGISTERED, plan: dict | None = None,
+           n_boot_shared: int = N_BOOT_SHARED) -> list:
+    """Recompute everything from the committed per-row arrays and compare it with rdd.json: the
+    set list, every per-set field, the overall rule and the sensitivity. Returns the problems."""
+    d = json.load(open(os.path.join(root, "rdd.json"), encoding="utf-8"))
+    problems = []
+    if sorted(d["models"]) != sorted(keys):
+        problems.append(f"rdd.json sets {sorted(d['models'])} are not the registered sets {sorted(keys)}")
+    r = recompute(root, keys, plan, n_boot_shared)
+    for k in keys:
+        same = k in d["models"] and close(r["models"][k], d["models"][k])
+        print(f"{k:30s} {'identical' if same else 'DIFFERS'}  {r['models'][k]['outcome']}")
+        if not same:
+            problems.append(f"{k} differs")
+    for part in ("overall", "shared_question_sensitivity"):
+        same = close(r.get(part), d.get(part))
+        print(f"{part:30s} {'identical' if same else 'DIFFERS'}")
+        if not same:
+            problems.append(f"{part} differs")
+    return problems
 
 
 if __name__ == "__main__":
     if "--from-rows" in sys.argv:
-        sys.exit(1 if _from_rows() else 0)
+        sys.exit(1 if verify() else 0)
+    if "--write-from-rows" in sys.argv:          # regenerate rdd.json from the committed arrays
+        import subprocess
+        res = recompute()
+        res["source"] = "recomputed from the committed per-row arrays (python -m experiments.exp2_rdd --write-from-rows)"
+        try:
+            res["launch_git_sha"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        except Exception:
+            pass
+        with open(os.path.join("results", "exp2", "rdd.json"), "w", encoding="utf-8") as f:
+            json.dump(res, f, indent=1)
+        print(summary(res["models"]).encode("ascii", "replace").decode("ascii"))
+        sys.exit(0)
     d = json.load(open(os.path.join("results", "exp2", "rdd.json"), encoding="utf-8"))
     print(summary(d["models"]).encode("ascii", "replace").decode("ascii"))
