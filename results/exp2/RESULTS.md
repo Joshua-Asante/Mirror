@@ -17,9 +17,12 @@ reviewed by anyone outside the project except the code review of PR #4.
 - [Addendum 4](../../PREREG_exp2_addendum4.md): two corrections from code review.
 - [Addendum 5](../../PREREG_exp2_addendum5.md): replication of OLMo-2-7B-Instruct's `IK` result on
   fresh questions. Outcome: NOT REPLICATED.
-- [Addendum 6](../../PREREG_exp2_addendum6.md): is `V_fix` more than a readout of the model's
-  confidence in the letter it is shown? Outcome: INCONCLUSIVE. No model met ADDS SIGNAL, two of
-  five met GRADED READOUT, and three remained inconclusive.
+- [Addendum 6](../../PREREG_exp2_addendum6.md): does `V_fix` register the flip itself, or is it
+  a graded readout of how the displayed letter stands in the perturbed answer distribution?
+  Outcome: INCONCLUSIVE. No model met ADDS SIGNAL, two of five met GRADED READOUT, and three
+  remained inconclusive.
+- [Addendum 7](../../PREREG_exp2_addendum7.md): the same question as a discontinuity test at
+  the flip, using every draw near it. Registered; not yet run.
 
 **Models.** Qwen2.5-1.5B and Qwen2.5-7B (Base and Instruct) are the registered models.
 OLMo-2-1124-7B (Base and Instruct) is a pre-registered follow-up.
@@ -84,13 +87,19 @@ found it BLIND: 0.517, 95% interval [0.501, 0.533], with DM 0.497. On the same f
      fails G2).
    - It stays above chance on pairs matched for disruption at its own read position (0.53–0.60,
      every 95% interval above 0.5).
-   - Whether it is more than a readout of the model's confidence in the displayed letter is
+   - `V_fix` sees both the perturbed question and the position where the answer distribution
+     was computed. It may read that state or recompute from the question; this design cannot
+     separate the two.
+   - Whether it registers the flip itself, or is a graded readout of how the displayed letter
+     stands in the perturbed answer distribution (its probability or its margin), is
      unresolved. A pre-registered test of this (addendum 6) came out INCONCLUSIVE: no model met
      its bar for added signal, two of the five testable models met its bar for a graded
-     readout, and three remained inconclusive (see "Is the fixed-letter check more than a
-     confidence readout?").
-3. **Softmax confidence tracks it about as well** (0.62–0.67). Like `V_fix`, it reads the
-   perturbed answer computation directly.
+     readout, and three remained inconclusive (see "Does the fixed-letter check register the
+     flip itself, or a graded quantity?"). Addendum 7 asks the same question with every draw
+     near the flip.
+3. **Softmax confidence tracks it about as well** (0.62–0.67). Softmax is read directly off
+   the perturbed answer distribution; `V_fix` is a separate judgement made with that
+   distribution's position in its context (point 2).
 4. **Secondary finding: self-checking is mostly letter checking.** In every model, the perturbed model judging its
    own letter (`V_cons`) does worse than the unperturbed model judging that same letter
    (`V_text`): by 0.06–0.08, and by 0.20 at Qwen-7B.
@@ -218,7 +227,7 @@ As the addendum notes, this does not exclude a true effect near 0.517: the inter
 reproduce. The before/after contrast holds on the fresh questions too: the fixed-letter check
 is state-reading in both models and the answer-blind report is blind in both.
 
-## Is the fixed-letter check more than a confidence readout? (addendum 6)
+## Does the fixed-letter check register the flip itself, or a graded quantity? (addendum 6)
 
 **Why.** A review of the forum draft (Gemini, relayed by Joshua) pointed out that with the
 letter fixed, `V_fix` may only reflect whether the displayed letter still agrees with what the
@@ -265,6 +274,15 @@ outcome reader; otherwise INCONCLUSIVE. Overall: three of the testable models mu
   and Qwen-7B Base), `V_fix` scored below the calibrated outcome reader on matched pairs, by
   0.103 [0.051, 0.151] and 0.126 [0.075, 0.181]. That is a comparison with one reference, not
   a finding that `V_fix` carries no signal there.
+  - The outcome reader's score on matched pairs equals its unmatched score by construction: its
+    intact-minus-broken difference is exactly 1 on every pair, and its noise was set to match
+    `V_fix`'s unmatched accuracy (0.569 against 0.571 in Qwen-1.5B, for example). So "below the
+    outcome reader" means that `V_fix` loses accuracy when restricted to pairs matched on p(c).
+  - Matching on p(c) also nearly matches the displayed letter's margin (next point), which is
+    why the margin reader falls to 0.49–0.52 as well. So the test separates a report that
+    registers the flip itself from a graded reader of either kind. It does not separate a p(c)
+    reader from a margin reader. GRADED READOUT means "behaves like a graded reader, not a flip
+    detector".
 - **What the kept pairs are.** Only 0.7–7% of pairs were kept. Matching guarantees that the
   two draws give the displayed letter a similar probability, and nothing more: a draw can keep
   `c` at 0.40 whether `c` leads at (0.40, 0.20, 0.20, 0.20) or trails at (0.40, 0.58, 0.01,
@@ -332,12 +350,12 @@ other letter. The weight is the second coefficient relative to the first, sign f
   inconclusive: two for lack of informative questions, one because `V_fix` could not be told
   apart from the outcome reader.
 - **What can be said.** This analysis gives no support for the claim that `V_fix` registers
-  the break beyond the model's graded confidence in the displayed letter. It also does not
-  establish, across models, that `V_fix` is only such a readout.
+  the break beyond a graded readout of how the displayed letter stands in the perturbed answer distribution (its probability or its margin). It also does not establish, across models, that `V_fix` is only such a
+  readout. Addendum 7 asks the same question with every draw near the flip.
 - **The competitor association is provisional**, for the reason given above.
 - **For any write-up.** Say that the "after" report tracks the perturbed state within a
-  question, and that whether this is more than a readout of the model's confidence in the
-  letter it is shown is unresolved. Do not describe it as shown to be a confidence readout.
+  question, and that whether it registers the flip itself or is a graded readout of how the displayed letter stands in the perturbed answer distribution (its probability or its margin) is unresolved. Do not
+  describe it as shown to be a confidence readout.
 - My expectation, registered beforehand, was GRADED READOUT 50%, INCONCLUSIVE 35%, ADDS
   SIGNAL 15%, and a positive competitor weight in most models (60%).
 
@@ -397,20 +415,34 @@ estimate; no fp32 check was run for OLMo-7B-Base.
 - **DM is an imperfect control** (above). Disruption matching is limited to the final residual
   at one position per report.
 - **`V_fix` reads a written letter.** On a clean-correct question, "the displayed letter no
-  longer agrees with the model's top letter" and "the answer broke" are the same event, so no
-  analysis here can separate them. Addendum 6 asked whether `V_fix` is more than a readout of
-  the model's confidence in that letter. Its registered outcome was INCONCLUSIVE: no model met
-  ADDS SIGNAL, two of five met GRADED READOUT, and three remained inconclusive.
+  longer agrees with the model's top letter" and "the answer broke" are the same event, so the
+  label cannot separate them. What can be asked is how `V_fix` depends on the answer
+  distribution: abruptly at the flip, or smoothly with the displayed letter's probability or
+  margin.
+  - Addendum 6 asked this with matched pairs. Its registered outcome was INCONCLUSIVE: no model
+    met ADDS SIGNAL, two of five met GRADED READOUT, and three remained inconclusive.
+  - Its p(c) reference has the same noise at every p(c). A p(c) reader that is less noisy near
+    the flip would score higher on matched pairs, so it is not a conservative null for ADDS
+    SIGNAL. No model met ADDS SIGNAL, so no verdict depends on this.
+  - Addendum 7 asks the same question as a discontinuity test at the flip.
+- **Reading versus recomputing.** `V_fix` sees both the perturbed question and the position
+  where the answer distribution was computed. It may read that state or recompute from the
+  question; this design cannot separate the two. Noise at that position alone, with the
+  question clean, would.
 - **Analysis choices after seeing data.** Addenda 2–4 were written after some results; each says
   what had been seen. Addendum 6's validity checks were tightened after its first run, in a
   dated amendment; no threshold or rule changed and no number moved. The `v2` analysis corrects two errors found in review; the registered
   verdicts are kept above.
 
-## Next steps (none pre-registered)
+## Next steps
 
-- A better-powered version of addendum 6. Matched pairs were scarce in the two 7B Instruct
-  models; more draws per cell, or more questions, would give the registered rule enough pairs.
-- The Instruct models in their chat templates.
+- Approved by Joshua, each to be pre-registered before it runs:
+  - addendum 7, the discontinuity test at the flip (registered);
+  - noise at the answer-read position only, with the question clean (reading versus
+    recomputing);
+  - the Instruct models in their chat templates.
+- Addendum 7 replaces a better-powered version of addendum 6: it uses every draw near the
+  flip instead of the 0.7–7% of pairs that matching keeps.
 - Natural errors: correct versus wrong sampled answers to the same question.
 
 ## Provenance
