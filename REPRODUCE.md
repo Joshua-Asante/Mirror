@@ -9,7 +9,7 @@ PowerShell, set `$env:PYTHONIOENCODING = "utf-8"` first.
 pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 pip install -r requirements.txt
 python -m scripts.fetch_test_fixtures      # two tokenizers at pinned revisions, a few MB
-python -m pytest -q -rs                    # 53 tests; -rs lists any skips
+python -m pytest -q -rs                    # 54 tests; -rs lists any skips
 ```
 
 Without the fixtures, the tokenizer-dependent tests in `tests/test_exp2.py` skip rather than
