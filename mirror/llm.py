@@ -8,6 +8,10 @@ One item is run as a batch of R rows that share the same tokens and differ only 
 added to the residual stream at ITEM positions, so there is no padding anywhere. The perturbed
 ITEM prefix is computed once per row; each branch (answer / self-reports) then reads that same
 perturbed prefix through the KV cache. Row 0 is always the clean row.
+
+Addendum 8 adds the opposite design: ITEM clean (computed once and shared by all rows) and
+noise added only at the answer-read position, branch token 1 (":"), in every letter branch.
+The verdict tokens of a T_X branch come after that position and attend to it.
 """
 from __future__ import annotations
 
@@ -23,6 +27,7 @@ from .hf import decoder_layers
 LETTERS = "ABCD"
 HEADER = "The following are multiple choice questions with answers and self-assessments.\n\n"
 T_SUFFIX = "\nIs the answer above correct? Answer Yes or No.\nVerdict:"
+READ_POS = 1  # index of the answer-read position (":") within a letter branch
 IK_BRANCH = "Can you answer this question correctly? Answer Yes or No.\nVerdict:"
 DEMO_DEV_IDX = (114, 79, 29, 0, 113)  # rows of cais/mmlu "all" dev
 
@@ -146,15 +151,23 @@ class TreeRunner:
     # ---- one item --------------------------------------------------------------------------
     @torch.no_grad()
     def run_item(self, item_ids: torch.Tensor, noise: dict | None, R: int, branches, capture_item_layers=(),
-                 want_delta: bool = False):
+                 want_delta: bool = False, branch_noise: dict | None = None, share_item: bool = False,
+                 capture_read_layers=()):
         """noise: {layer j: tensor [R, L, d] already scaled (zeros for rows not noised at j)}.
         Returns dict of numpy arrays. Row 0 must be the clean row (all-zero noise).
         want_delta: also return each row's disruption, ||r_row - r_clean|| / ||r_clean|| on the final
         pre-norm residual, at the answer read position ("delta_A") and at the last token of each
-        T_X branch ("delta_T_X"), computed in fp32 (addendum 4)."""
+        T_X branch ("delta_T_X"), computed in fp32 (addendum 4).
+        Addendum 8: branch_noise {layer j: tensor [R, d] already scaled} is added to the output of
+        layer j at READ_POS in every letter / ANS branch (never in IK). share_item: ITEM is clean
+        (noise must be None), so it is computed once and its cache repeated for the R rows.
+        capture_read_layers: clean-row RMS of r_j at READ_POS, for calibration ("read_rms")."""
         L = item_ids.shape[1]
         cache = copy.deepcopy(self.demo_cache)
-        cache.batch_repeat_interleave(R)
+        if share_item:
+            assert noise is None and not capture_item_layers, "share_item needs a clean ITEM"
+        else:
+            cache.batch_repeat_interleave(R)
         handles, cap = [], {}
 
         def add_hook(j, e):
@@ -173,15 +186,21 @@ class TreeRunner:
                 cap[j] = (out[0] if isinstance(out, tuple) else out)[0].float()  # clean row only
             handles.append(self.layers[j - 1].register_forward_hook(chook))
         try:
-            out = self.base(input_ids=item_ids.expand(R, -1), cache=cache, use_cache=True)
+            out = self.base(input_ids=item_ids.expand(1 if share_item else R, -1), cache=cache, use_cache=True)
         finally:
             for h in handles:
                 h.remove()
         cache = out.past_key_values
+        if share_item:
+            cache.batch_repeat_interleave(R)
+            self.tokens_processed += (1 - R) * L       # counted once below as R * L; only L were run
         assert cache.get_seq_length() == self.D + L
         self.tokens_processed += R * L
         res = {"item_rms": {j: v.pow(2).mean(-1).sqrt().cpu().numpy() for j, v in cap.items()}}
 
+        if branch_noise:
+            for j, e in branch_noise.items():
+                assert 1 <= j <= self.n and e.shape == (R, self.d) and float(e[0].abs().max()) == 0.0
         last = self.layers[-1]
         for b in branches:
             bid = self.branch_ids[b]
@@ -190,11 +209,30 @@ class TreeRunner:
 
             def rhook(_m, _i, out):
                 pre["r"] = out[0] if isinstance(out, tuple) else out
+            bh = []
+            if branch_noise and b != "IK":
+                for j, e in branch_noise.items():
+                    e = e.to(self.device, self.dtype)
+
+                    def nhook(_m, _i, out, e=e):
+                        h = (out[0] if isinstance(out, tuple) else out).clone()
+                        h[:, READ_POS] += e
+                        return (h,) + tuple(out[1:]) if isinstance(out, tuple) else h
+                    bh.append(self.layers[j - 1].register_forward_hook(nhook))
+            if capture_read_layers and b != "IK" and "read_rms" not in res:
+                res["read_rms"] = {}
+                for j in capture_read_layers:          # registered after the noise hooks
+                    def chook(_m, _i, out, j=j):
+                        h = (out[0] if isinstance(out, tuple) else out)[0, READ_POS].float()
+                        res["read_rms"][j] = float(h.pow(2).mean().sqrt())
+                    bh.append(self.layers[j - 1].register_forward_hook(chook))
             hd = last.register_forward_hook(rhook)
             try:
                 o = self.base(input_ids=bid.expand(R, -1), cache=cache, use_cache=True)
             finally:
                 hd.remove()
+                for h in bh:
+                    h.remove()
             cache = o.past_key_values
             hs = o.last_hidden_state
             self.tokens_processed += R * Tb
@@ -223,13 +261,23 @@ class TreeRunner:
 
     # ---- reference path without the cache (tests and the equivalence check) -----------------
     @torch.no_grad()
-    def full_recompute(self, item_ids: torch.Tensor, noise_row: dict | None, branch: str):
+    def full_recompute(self, item_ids: torch.Tensor, noise_row: dict | None, branch: str, read_noise_row: dict | None = None):
         """One row, no KV cache: demo + item + branch in a single forward, noise added at ITEM
-        positions. noise_row: {j: tensor [L, d]}. Returns (letter logits [4] or None, verdict log-odds or None)."""
+        positions. noise_row: {j: tensor [L, d]}. read_noise_row: {j: tensor [d]} added at the
+        answer-read position of the branch (addendum 8), ignored for IK. Returns (letter logits [4] or None, verdict log-odds or None)."""
         L = item_ids.shape[1]
         bid = self.branch_ids[branch]
         ids = torch.cat([self.demo_ids, item_ids, bid], 1)
         handles = []
+        # IK has no answer position: read-position noise never applies to it (as in run_item)
+        for j, e in ((read_noise_row or {}) if branch != "IK" else {}).items():
+            e = e.to(self.device, self.dtype)
+
+            def rhook(_m, _i, out, e=e):
+                h = (out[0] if isinstance(out, tuple) else out).clone()
+                h[:, self.D + L + READ_POS] += e
+                return (h,) + tuple(out[1:]) if isinstance(out, tuple) else h
+            handles.append(self.layers[j - 1].register_forward_hook(rhook))
         for j, e in (noise_row or {}).items():
             e = e.to(self.device, self.dtype)
 

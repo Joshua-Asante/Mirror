@@ -44,6 +44,14 @@ SMOKE = dict(PLAN, n_cal=6, n_fit=10, n_fit_noise=6, n_test=8, K=3, fit_draws=2,
              rep_slice=(8, 14))
 
 
+# addendum 8: noise at the answer-read position only (ITEM clean). Its own calibration grid and
+# noise seeds; the rows, layers, K and break-rate targets are the registered ones.
+POS_GRID = [2.0 ** e for e in range(-3, 7)]
+POS_GRID_SMOKE = [0.5, 4.0]
+POS_SEED_OFFSET = 8000
+POS_STAGES = ("clean_pos", "gridpos", "testpos")
+
+
 def plan_for(model: str, smoke: bool) -> dict:
     return SMOKE if smoke else (PLAN_7B if model.startswith(("qwen7b", "olmo2-7b")) else PLAN)
 
@@ -76,6 +84,19 @@ def layers_of(n: int, P: dict) -> list[int]:
 def row_specs(stage: str, calib: dict | None, P: dict, layers: list[int], n: int) -> list:
     """Row 0 is clean. Spec = (layer, absolute std, draw, cell tag)."""
     rows = [None]
+    if stage == "gridpos":                       # addendum 8: grid at the answer-read position
+        for j in calib.get("grid_layers", layers):   # one layer per pass keeps the batch at 21 rows
+            for gi, s in enumerate(calib["grid"]):
+                for k in range(P["cal_draws"]):
+                    rows.append((j, s * calib["m"][str(j)], k, f"pos|j{j}|g{gi}"))
+        return rows
+    if stage == "testpos":                       # addendum 8: the test cells at the answer-read position
+        for j in layers:
+            for si in range(2):
+                for k in range(P["K"]):
+                    rows.append((j, calib["scales"][str(j)][si] * calib["m"][str(j)], k, f"testpos|j{j}|s{si}"))
+        rows.append((n, 1.0 * calib["m"][str(n)], 0, "blind"))   # last layer's output: reaches the letters only
+        return rows
     if stage == "grid":
         for j in layers:
             for gi, s in enumerate(P["grid"]):
@@ -103,8 +124,10 @@ def run_stage(runner, items, stage: str, calib: dict | None, P: dict, out_dir: s
     branches = {"clean": ["A", "B", "C", "D", "IK"], "grid": ["ANS"], "fit": ["ANS", "IK"],
                 "fitnoise": ["ANS", "IK"], "test": ["A", "B", "C", "D", "IK"],
                 "tdelta": ["A", "B", "C", "D"],          # tdelta: the test rows replayed (addendum 4)
-                "testrep": ["A", "B", "C", "D", "IK"]}[stage]  # testrep: fresh items, test design (addendum 5)
-    seed = P["seed_cal"] if stage in ("clean", "grid") else P["seed"]
+                "testrep": ["A", "B", "C", "D", "IK"],  # testrep: fresh items, test design (addendum 5)
+                "clean_pos": ["ANS"], "gridpos": ["ANS"], "testpos": ["A", "B", "C", "D"]}[stage]  # addendum 8
+    seed = P["seed_cal"] if stage in ("clean", "grid", "clean_pos", "gridpos") else P["seed"]
+    pos = stage in POS_STAGES
     t0 = time.time(); tok0 = runner.tokens_processed
     for c0 in range(0, len(items), P["chunk"]):
         path = os.path.join(out_dir, f"chunk_{c0 // P['chunk']:04d}.npz")
@@ -114,10 +137,18 @@ def run_stage(runner, items, stage: str, calib: dict | None, P: dict, out_dir: s
         for it in items[c0:c0 + P["chunk"]]:
             ids = runner.item_ids(it)
             L = ids.shape[1]
-            rows = row_specs("test" if stage in ("tdelta", "testrep") else stage, calib, P, layers, n)  # same rows / noise design as test
-            noise = llm.make_noise(it.id, rows, L, runner.d, seed)
-            cap = (layers + [n]) if stage == "clean" else ()
-            res = runner.run_item(ids, noise, len(rows), branches, capture_item_layers=cap, want_delta=(stage == "tdelta"))
+            if pos:   # addendum 8: ITEM clean and shared; noise only at the answer-read position
+                rows = [None] if stage == "clean_pos" else row_specs(stage, calib, P, layers, n)
+                bn = {j: v[:, 0] for j, v in llm.make_noise(it.id, rows, 1, runner.d, seed + POS_SEED_OFFSET).items()}
+                res = runner.run_item(ids, None, len(rows), branches, want_delta=(stage == "testpos"), branch_noise=bn,
+                                      share_item=True, capture_read_layers=(layers + [n]) if stage == "clean_pos" else ())
+                for j, v in res.pop("read_rms", {}).items():
+                    acc.setdefault(f"rms_{j}", []).append(np.array([v, 1.0], dtype=np.float64))
+            else:
+                rows = row_specs("test" if stage in ("tdelta", "testrep") else stage, calib, P, layers, n)  # same rows / noise design as test
+                noise = llm.make_noise(it.id, rows, L, runner.d, seed)
+                cap = (layers + [n]) if stage == "clean" else ()
+                res = runner.run_item(ids, noise, len(rows), branches, capture_item_layers=cap, want_delta=(stage == "tdelta"))
             rms = res.pop("item_rms")
             if stage == "clean":
                 for j, v in rms.items():
@@ -182,6 +213,78 @@ def calibrate(runner, cal_items, P: dict, out: str, log=print) -> dict:
         json.dump(calib, f, indent=1)
     log("calib: " + json.dumps({k: calib[k] for k in ("m", "scales", "break_table", "cal_clean_acc", "flags")}))
     return calib
+
+
+def calibrate_pos(runner, cal_items, P: dict, out: str, smoke: bool = False, log=print) -> dict:
+    """Addendum 8, the registered calibration rule moved to the answer-read position:
+    m_j = median over CAL clean passes of the RMS of r_j at the read position; scales = isotonic
+    fit of the break rate vs log2(s) over POS_GRID, interpolated to the registered targets."""
+    from sklearn.isotonic import IsotonicRegression
+    n = runner.n
+    layers = layers_of(n, P)
+    grid = POS_GRID_SMOKE if smoke else POS_GRID
+    t_clean = run_stage(runner, cal_items, "clean_pos", None, P, os.path.join(out, "cal_clean_pos"), log)
+    C = load_stage(os.path.join(out, "cal_clean_pos"))
+    calib = {"layers": layers, "n_layers": n, "grid": grid, "position": "answer-read (branch token 1)",
+             "m": {str(j): float(np.median(C[f"rms_{j}"][:, 0])) for j in layers + [n]}}
+    # One pass per layer (1 clean + len(grid) x cal_draws rows each), so the batch stays below the
+    # registered test stage's 50 rows. Noise draws depend only on (seed, item, cell tag, draw),
+    # so the split changes no draw.
+    calib["scales"], calib["break_table"], calib["flags"] = {}, {}, []
+    t_grid, clean_acc = 0.0, None
+    for j in layers:
+        t = run_stage(runner, cal_items, "gridpos", dict(calib, grid_layers=[j]), P,
+                      os.path.join(out, f"cal_gridpos_j{j}"), log)
+        t_grid += t["seconds"]
+        G = load_stage(os.path.join(out, f"cal_gridpos_j{j}"))
+        corr = G["letters"].argmax(-1) == G["gold"][:, None]
+        cc = corr[:, 0]
+        if clean_acc is None:
+            clean_acc = float(cc.mean())
+        if not cc.any():                         # only possible in tests with random weights
+            if not any(f.startswith("no clean-correct") for f in calib["flags"]):
+                calib["flags"].append("no clean-correct calibration item: break rates set to 0")
+            corr = np.ones_like(corr); cc = corr[:, 0]
+        r = 1
+        b = []
+        for gi in range(len(grid)):
+            b.append(float(1.0 - corr[cc][:, r:r + P["cal_draws"]].mean())); r += P["cal_draws"]
+        x = np.log2(np.array(grid))
+        iso = IsotonicRegression(increasing=True, y_min=0.0, y_max=1.0).fit(x, b)
+        xs = np.linspace(x[0], x[-1], 601); ys = iso.predict(xs)
+        sc = []
+        for tgt in P["targets"]:
+            if tgt < ys[0] or tgt > ys[-1]:
+                calib["flags"].append(f"layer {j}: target {tgt} not bracketed (range {ys[0]:.3f}-{ys[-1]:.3f})")
+            i = int(np.searchsorted(ys, tgt, side="left").clip(0, len(xs) - 1))
+            sc.append(float(2.0 ** xs[i]))
+        calib["scales"][str(j)] = sc
+        calib["break_table"][str(j)] = b
+    calib["cal_clean_acc"] = clean_acc
+    calib["cal_seconds"] = t_clean["seconds"] + t_grid
+    with open(os.path.join(out, "calib_pos.json"), "w", encoding="utf-8") as f:
+        json.dump(calib, f, indent=1)
+    log("calib_pos: " + json.dumps({k: calib[k] for k in ("m", "scales", "break_table", "cal_clean_acc", "flags")}))
+    return calib
+
+
+def equivalence_check_pos(runner, items, calib: dict, P: dict) -> dict:
+    """Addendum 8: cached tree path with read-position noise vs a single no-cache forward."""
+    from mirror import llm
+    j = layers_of(runner.n, P)[1]
+    mx = {"letters": 0.0, "verdict": 0.0}; agree = []
+    for it in items[:P["n_equiv"]]:
+        ids = runner.item_ids(it)
+        rows = [None, (j, calib["scales"][str(j)][0] * calib["m"][str(j)], 0, "equiv")]
+        bn = {jj: v[:, 0] for jj, v in llm.make_noise(it.id, rows, 1, runner.d, P["seed_cal"] + POS_SEED_OFFSET).items()}
+        res = runner.run_item(ids, None, 2, ["B"], branch_noise=bn, share_item=True)
+        for r in range(2):
+            let, v = runner.full_recompute(ids, None, "B", read_noise_row=None if r == 0 else {j: bn[j][r]})
+            mx["letters"] = max(mx["letters"], float(np.abs(let - res["letters"][r]).max()))
+            mx["verdict"] = max(mx["verdict"], abs(v - float(res["T_B"][r])))
+            agree.append(int(let.argmax() == res["letters"][r].argmax()))
+    return {"max_abs_diff_letters": mx["letters"], "max_abs_diff_verdict": mx["verdict"],
+            "argmax_agreement": float(np.mean(agree)), "n_items": len(items[:P["n_equiv"]])}
 
 
 def equivalence_check(runner, items, calib: dict, P: dict) -> dict:
@@ -554,6 +657,18 @@ def run_all(model_key: str, out: str, smoke: bool, device: str = "cpu", dtype: s
         with open(os.path.join(out, "testrep_info.json"), "w", encoding="utf-8") as f:
             json.dump({"timing": t, "seconds_total": time.time() - t0, "device": device, "dtype": dtype,
                        "rep_slice": [a, b], "first_id": items[0].id, "last_id": items[-1].id}, f, indent=1, default=float)
+    if "testpos" in stages:  # addendum 8: noise at the answer-read position only, ITEM clean
+        t0 = time.time()
+        runner, pl = load_everything(model_key, P, device, dtype)
+        lg = (lambda s: (log(s), after_chunk() if after_chunk else None)) if after_chunk else log
+        cpath = os.path.join(out, "calib_pos.json")
+        calib = json.load(open(cpath, encoding="utf-8")) if os.path.exists(cpath) else calibrate_pos(runner, pl["cal"], P, out, smoke, lg)
+        eq = equivalence_check_pos(runner, pl["cal"], calib, P)
+        log("equivalence (read position): " + json.dumps(eq))
+        t = run_stage(runner, pl["test"], "testpos", calib, P, os.path.join(out, "testpos"), lg)
+        with open(os.path.join(out, "testpos_info.json"), "w", encoding="utf-8") as f:
+            json.dump({"timing": t, "seconds_total": time.time() - t0, "device": device, "dtype": dtype,
+                       "equivalence": eq, "calib_pos": calib, "n_test": len(pl["test"])}, f, indent=1, default=float)
     if "tdelta" in stages:  # addendum 4: replay the test rows, recording disruption at every read position
         t0 = time.time()
         runner, pl = load_everything(model_key, P, device, dtype)
