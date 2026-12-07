@@ -746,6 +746,9 @@ INCONCLUSIVE under the rule in force at launch.**
 - **`IK`, primary: INCONCLUSIVE.**
   - **Only OLMo-7B Instruct is counted**, one short of the two the rule needs. Qwen-1.5B is not
     testable and Qwen-7B's chat run is INVALID.
+  - **The rule in force at launch (`bc450a0`) also gives INCONCLUSIVE, for another reason.** It
+    counts Qwen-7B, which is SAME (+0.010), so two models are SAME; the outcome is then vetoed
+    by OLMo's verdict crossing (next point).
   - **OLMo's difference is SAME** (−0.005), but its registered verdict crosses from SIGNAL
     (0.532) to INDETERMINATE (0.527). This is the knife-edge case the pre-registration named
     as a limit: a 0.005 move across the 0.53 bar, well inside the interval, says little about
@@ -826,8 +829,9 @@ INCONCLUSIVE under the rule in force at launch.**
 - **The plain format does not appear to have hidden a stronger before-answer signal.** In chat,
   `IK` is INDETERMINATE at 0.522–0.527 in all three Instruct models, within about 0.01 of plain.
   That is weak but above chance (each 95% interval excludes 0.5), and below the 0.53 SIGNAL
-  cutoff. The registered outcome is INCONCLUSIVE, mainly because only one model could be
-  counted.
+  cutoff. The registered outcome is INCONCLUSIVE under both rules: under revision 2 because only
+  one model could be counted, under the rule at launch because OLMo's verdict crosses the
+  SIGNAL cutoff.
 - **The after-answer check is FORMAT-ROBUST under revision 2**, by the vote over two models.
   Revision 2 excluded the third on a numerical check; uncounted, it was 0.044 higher in chat.
   Under the rule at launch, which did not exclude it, the outcome is INCONCLUSIVE.

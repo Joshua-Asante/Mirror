@@ -287,16 +287,20 @@ def test_expected_chat_template_and_read_position_are_the_pinned_tokenizers():
     import hashlib
     from experiments.exp2 import MODELS
     from experiments.exp2_chat import EXPECTED_CHAT
-    for m, want in EXPECTED_CHAT.items():
+    missing = []
+    for m, want in EXPECTED_CHAT.items():          # check every cached one before skipping for the rest
         repo, rev = MODELS[m]
         try:
             tok = transformers.AutoTokenizer.from_pretrained(repo, revision=rev, local_files_only=True)
         except Exception:
-            pytest.skip(f"{m} tokenizer not cached locally")
+            missing.append(m)
+            continue
         fmt = llm.chat_format(tok, DEV)
         assert fmt["template_sha256"] == hashlib.sha256(str(tok.chat_template).encode()).hexdigest()
         assert fmt["template_sha256"] == want["chat_template_sha256"], m
         assert len(tok(fmt["ans"], add_special_tokens=False).input_ids) - 1 == want["read_pos"], m
+    if missing:
+        pytest.skip(f"tokenizers not cached locally (python -m scripts.fetch_test_fixtures): {missing}")
 
 
 def test_verify_cli_reports_its_problems(tmp_path):

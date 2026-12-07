@@ -8,7 +8,7 @@ PowerShell, set `$env:PYTHONIOENCODING = "utf-8"` first.
 ```bash
 pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 pip install -r requirements.txt
-python -m scripts.fetch_test_fixtures      # three tokenizers at pinned revisions, a few MB
+python -m scripts.fetch_test_fixtures      # five tokenizers at pinned revisions, a few MB
 python -m pytest -q -rs                    # 105 tests; -rs lists any skips
 ```
 
