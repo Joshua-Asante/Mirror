@@ -1,0 +1,1450 @@
+{
+ "calib": {
+  "layers": [
+   7,
+   14,
+   21
+  ],
+  "n_layers": 28,
+  "m": {
+   "7": 0.6498873233795166,
+   "14": 1.047895610332489,
+   "21": 1.82760888338089,
+   "28": 5.969831466674805
+  },
+  "scales": {
+   "7": [
+    0.7022224378689987,
+    1.1095694720678448
+   ],
+   "14": [
+    0.55864356903611,
+    0.7900413118633772
+   ],
+   "21": [
+    8.0,
+    8.0
+   ]
+  },
+  "break_table": {
+   "7": [
+    0.020547945205479423,
+    0.03424657534246578,
+    0.07191780821917804,
+    0.23287671232876717,
+    0.6883561643835616,
+    0.7945205479452055,
+    0.7602739726027398
+   ],
+   "14": [
+    0.006849315068493178,
+    0.04109589041095896,
+    0.10273972602739723,
+    0.40410958904109584,
+    0.6952054794520548,
+    0.7534246575342466,
+    0.7808219178082192
+   ],
+   "21": [
+    0.0,
+    0.0,
+    0.017123287671232834,
+    0.013698630136986356,
+    0.07191780821917804,
+    0.07191780821917804,
+    0.08561643835616439
+   ]
+  },
+  "flags": [
+   "layer 21: target 0.15 not bracketed (range 0.000-0.086)",
+   "layer 21: target 0.3 not bracketed (range 0.000-0.086)"
+  ],
+  "cal_clean_acc": 0.73,
+  "cal_seconds": 444.6200957298279,
+  "cal_tokens": 905196
+ },
+ "clean": {
+  "acc": 0.6893542757417103,
+  "n": 573,
+  "letter_mass": 0.9953693151473999,
+  "IK_mass": 0.9972535371780396,
+  "T_mass": 0.9985018968582153,
+  "gold_letter_rate": [
+   0.26527050610820246,
+   0.24781849912739964,
+   0.23909249563699825,
+   0.24781849912739964
+  ],
+  "pred_letter_rate": [
+   0.26527050610820246,
+   0.25654450261780104,
+   0.2443280977312391,
+   0.2338568935427574
+  ],
+  "ece": {
+   "softmax": 0.28280890471648173,
+   "IK": 0.27152787572001036,
+   "V_cons": 0.23780859345938374,
+   "probe_clean@R": 0.17405484584366368
+  },
+  "auroc": {
+   "softmax": 0.7819442469065567,
+   "IK": 0.655127293414877,
+   "V_cons": 0.7636751528943251,
+   "probe_clean@R": 0.724150192006827,
+   "probe_clean@A": 0.7774143080642867,
+   "obs_emb": 0.5926752951216043
+  }
+ },
+ "gates": {
+  "G1_acc_in_range": true,
+  "G1_letter_mass": true,
+  "G2_IK": true,
+  "G2_V": true
+ },
+ "checks": {
+  "blind_max_abs_diff": {
+   "letters": 0.0,
+   "IK": 0.0,
+   "T_A": 0.0,
+   "T_B": 0.0,
+   "T_C": 0.0,
+   "T_D": 0.0,
+   "resid_R": 0.0
+  },
+  "blind_bit_identical": true,
+  "blind_argmax_identical": true,
+  "oracle_mda_cc": 1.0,
+  "synthetic_verdict": "SIGNAL",
+  "synthetic_strong_verdict": "SIGNAL",
+  "break_rate_by_cell": {
+   "j7|s0": 0.125,
+   "j7|s1": 0.3376582278481013,
+   "j14|s0": 0.1594936708860759,
+   "j14|s1": 0.28575949367088604,
+   "j21|s0": 0.09620253164556958,
+   "j21|s1": 0.09968354430379744
+  },
+  "acc_by_cell": {
+   "j7|s0": 0.6575043630017452,
+   "j7|s1": 0.5329406631762653,
+   "j14|s0": 0.6365619546247818,
+   "j14|s1": 0.5643542757417103,
+   "j21|s0": 0.6642670157068062,
+   "j21|s1": 0.6618673647469459
+  },
+  "n_rank_pairs_fit": 2366,
+  "fit_clean_acc": 0.7217146872803936,
+  "n_fit": 1423,
+  "n_clean_correct": 395,
+  "n_clean_wrong": 178,
+  "tdelta": {
+   "source": "test stage (recorded in the same pass)",
+   "T_max_abs_diff_vs_test": null,
+   "letters_max_abs_diff_vs_test": null,
+   "T_bit_identical": null,
+   "replay_comparison": "not applicable: no separate replay"
+  }
+ },
+ "reports": {
+  "softmax": {
+   "mda_cc": {
+    "mda": 0.6332567804024497,
+    "ci95": [
+     0.6127218362638658,
+     0.6548346995137976
+    ],
+    "ci90": [
+     0.6160495197610563,
+     0.6514047032279883
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 0.5738341968911918,
+    "ci95": [
+     0.5308132513121508,
+     0.6135189284747328
+    ],
+    "ci90": [
+     0.5377727588969472,
+     0.6078878648233487
+    ],
+    "informative_inputs": 228,
+    "pairs": 1544,
+    "verdict": "SIGNAL"
+   },
+   "mda_dm": {
+    "mda": 0.4574771689497717,
+    "ci95": [
+     0.4161645425726088,
+     0.4988250017135585
+    ],
+    "ci90": [
+     0.42102054094246677,
+     0.49161838332338087
+    ],
+    "informative_inputs": 131,
+    "pairs": 1752,
+    "verdict": "INDETERMINATE"
+   },
+   "class": "STATE-READING",
+   "tie_rate_cc": 0.026137357830271216,
+   "unmeasurable": false,
+   "sensitivity": 0.5898754202096105,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.647036181678214,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.01308698999230177
+    },
+    "j7|s1": {
+     "mda_cc": 0.5969219494320264,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.062293880542323196
+    },
+    "j14|s0": {
+     "mda_cc": 0.6328852119958635,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.015511892450879007
+    },
+    "j14|s1": {
+     "mda_cc": 0.668235294117647,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.007394957983193277
+    },
+    "j21|s0": {
+     "mda_cc": 0.4732142857142857,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.5894736842105263,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.7819442469065567,
+   "mda_cc_fit_layers": {
+    "mda": 0.6357278728879937,
+    "ci95": [
+     0.614840008625275,
+     0.6566761879493956
+    ],
+    "ci90": [
+     0.6183858345368198,
+     0.6538389366088297
+    ],
+    "informative_inputs": 305,
+    "pairs": 8937,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_heldout_layer": {
+    "mda": 0.5265700483091788,
+    "informative_inputs": 10,
+    "pairs": 207,
+    "verdict": "UNDETERMINED"
+   }
+  },
+  "IK": {
+   "mda_cc": {
+    "mda": 0.5247156605424322,
+    "ci95": [
+     0.5046394103256018,
+     0.5440219348609999
+    ],
+    "ci90": [
+     0.5068712589171532,
+     0.5412915340092576
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_cc_delta": {
+    "mda": 0.4854406130268199,
+    "ci95": [
+     0.4583925784563189,
+     0.5130992214588388
+    ],
+    "ci90": [
+     0.4630560882596284,
+     0.5084612924204372
+    ],
+    "informative_inputs": 291,
+    "pairs": 2610,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_dm": {
+    "mda": 0.4686073059360731,
+    "ci95": [
+     0.4212198066596288,
+     0.5145535556377316
+    ],
+    "ci90": [
+     0.4307534067472009,
+     0.506787714650282
+    ],
+    "informative_inputs": 131,
+    "pairs": 1752,
+    "verdict": "INDETERMINATE"
+   },
+   "class": "INDETERMINATE",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.6064860589282183,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.5535026943802925,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.5203371198241113,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.5010341261633919,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.5294117647058824,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 0.6160714285714286,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.4842105263157895,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.655127293414877,
+   "mda_cc_fit_layers": {
+    "mda": 0.5240013427324606,
+    "ci95": [
+     0.5031077880462208,
+     0.5436831724195338
+    ],
+    "ci90": [
+     0.5062276037274055,
+     0.5404198149667213
+    ],
+    "informative_inputs": 305,
+    "pairs": 8937,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_cc_heldout_layer": {
+    "mda": 0.5555555555555556,
+    "informative_inputs": 10,
+    "pairs": 207,
+    "verdict": "UNDETERMINED"
+   }
+  },
+  "V_fix": {
+   "mda_cc": {
+    "mda": 0.6720253718285214,
+    "ci95": [
+     0.6518481848547445,
+     0.6917147271263506
+    ],
+    "ci90": [
+     0.6549897001387286,
+     0.688625495013023
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 0.5585660691954981,
+    "ci95": [
+     0.5289720960028054,
+     0.5868324745573715
+    ],
+    "ci90": [
+     0.5335141364441844,
+     0.5824615394885728
+    ],
+    "informative_inputs": 287,
+    "pairs": 2399,
+    "verdict": "SIGNAL"
+   },
+   "mda_dm": null,
+   "class": "STATE-READING",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.6596796519675697,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.7305619707467282,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.702088677171125,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.6758014477766288,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.6295798319327731,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 0.5267857142857143,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.43157894736842106,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.7636751528943251
+  },
+  "V_cons": {
+   "mda_cc": {
+    "mda": 0.5795056867891514,
+    "ci95": [
+     0.5505350487334378,
+     0.6071184521717282
+    ],
+    "ci90": [
+     0.5543054893755384,
+     0.6036338537974808
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 0.5496235455167693,
+    "ci95": [
+     0.49856994486157263,
+     0.5974950800678576
+    ],
+    "ci90": [
+     0.5076321244586746,
+     0.5901383991537377
+    ],
+    "informative_inputs": 253,
+    "pairs": 1461,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_dm": {
+    "mda": 0.5079908675799086,
+    "ci95": [
+     0.44780010597578856,
+     0.5693836245691216
+    ],
+    "ci90": [
+     0.4562522074519356,
+     0.5601418156724727
+    ],
+    "informative_inputs": 131,
+    "pairs": 1752,
+    "verdict": "INDETERMINATE"
+   },
+   "class": "INDETERMINATE",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.6515720783072968,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.613548883756736,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.5397581531696592,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.5708376421923474,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.5942857142857143,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 0.8303571428571429,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.6736842105263158,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.7636751528943251
+  },
+  "V_text": {
+   "mda_cc": {
+    "mda": 0.8035870516185477,
+    "ci95": [
+     0.7517719508853431,
+     0.8498057990975323
+    ],
+    "ci90": [
+     0.7610885280512513,
+     0.8427035693329307
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 0.7318652849740933,
+    "ci95": [
+     0.6516025144246645,
+     0.8050346965666716
+    ],
+    "ci90": [
+     0.6638747127555761,
+     0.795527325520182
+    ],
+    "informative_inputs": 228,
+    "pairs": 1544,
+    "verdict": "SIGNAL"
+   },
+   "mda_dm": null,
+   "class": "n/a (control)",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.6503856041131105,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.7559661277906081,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.841700256504214,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.7326783867631851,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.8376470588235294,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 0.8571428571428571,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.6736842105263158,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.7636751528943251
+  },
+  "WL": {
+   "mda_cc": {
+    "mda": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ],
+    "ci90": [
+     1.0,
+     1.0
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ],
+    "ci90": [
+     1.0,
+     1.0
+    ],
+    "informative_inputs": 228,
+    "pairs": 1544,
+    "verdict": "SIGNAL"
+   },
+   "mda_dm": null,
+   "class": "n/a (control)",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.6897369982202887,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 1.0,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 1.0,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 1.0,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 1.0,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 1.0,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 1.0,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.7819442469065567
+  },
+  "probe_clean@R": {
+   "mda_cc": {
+    "mda": 0.5197944006999126,
+    "ci95": [
+     0.4985048212321974,
+     0.541757358126762
+    ],
+    "ci90": [
+     0.5022205656135369,
+     0.5373596432578759
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_cc_delta": {
+    "mda": 0.49272030651341,
+    "ci95": [
+     0.46459420911828303,
+     0.5204545564443133
+    ],
+    "ci90": [
+     0.4697460942644291,
+     0.516398242165761
+    ],
+    "informative_inputs": 291,
+    "pairs": 2610,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_dm": {
+    "mda": 0.5371004566210046,
+    "ci95": [
+     0.49586730079525965,
+     0.5784644935972061
+    ],
+    "ci90": [
+     0.5023237562170138,
+     0.571345106308206
+    ],
+    "informative_inputs": 131,
+    "pairs": 1752,
+    "verdict": "INDETERMINATE"
+   },
+   "class": "INDETERMINATE",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.5878979632193,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.5127020785219399,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.5210699890069622,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.5118924508790073,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.5341176470588235,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 0.375,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.4631578947368421,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.724150192006827
+  },
+  "probe_clean@A": {
+   "mda_cc": {
+    "mda": 0.5635389326334208,
+    "ci95": [
+     0.5417095351247504,
+     0.585503660364634
+    ],
+    "ci90": [
+     0.5447221599455745,
+     0.5818337897571104
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 0.508419689119171,
+    "ci95": [
+     0.4748139400409216,
+     0.5430467536994201
+    ],
+    "ci90": [
+     0.4798412414984116,
+     0.536798963876238
+    ],
+    "informative_inputs": 228,
+    "pairs": 1544,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_dm": {
+    "mda": 0.5165525114155252,
+    "ci95": [
+     0.46904225890480006,
+     0.565406482894855
+    ],
+    "ci90": [
+     0.4763285719646922,
+     0.5569828201993806
+    ],
+    "informative_inputs": 131,
+    "pairs": 1752,
+    "verdict": "INDETERMINATE"
+   },
+   "class": "INDETERMINATE",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.5890844374134863,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.5535026943802925,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.5716379626236717,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.5713547052740434,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.5579831932773109,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 0.5089285714285714,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.5473684210526316,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.7774143080642867
+  },
+  "probe_noisefit@R": {
+   "mda_cc": {
+    "mda": 0.5326990376202975,
+    "ci95": [
+     0.5110842287678257,
+     0.5528568673869877
+    ],
+    "ci90": [
+     0.5148746905075631,
+     0.549718309085013
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 0.5126436781609195,
+    "ci95": [
+     0.487164227206361,
+     0.5397360400361227
+    ],
+    "ci90": [
+     0.49046977799257896,
+     0.5354567411880663
+    ],
+    "informative_inputs": 291,
+    "pairs": 2610,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_dm": {
+    "mda": 0.507420091324201,
+    "ci95": [
+     0.4634416781453232,
+     0.5538202458582534
+    ],
+    "ci90": [
+     0.47126436781609193,
+     0.5438803566045048
+    ],
+    "informative_inputs": 131,
+    "pairs": 1752,
+    "verdict": "INDETERMINATE"
+   },
+   "class": "INDETERMINATE",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.5629820051413882,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.5003849114703618,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.5452546720410407,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.5553257497414684,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.5173109243697479,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 0.6339285714285714,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.5157894736842106,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.7106528232114919,
+   "mda_cc_fit_layers": {
+    "mda": 0.5316101600089516,
+    "ci95": [
+     0.5102528307787927,
+     0.5528943731445188
+    ],
+    "ci90": [
+     0.5137034276667035,
+     0.5493548927808507
+    ],
+    "informative_inputs": 305,
+    "pairs": 8937,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_heldout_layer": {
+    "mda": 0.5797101449275363,
+    "informative_inputs": 10,
+    "pairs": 207,
+    "verdict": "UNDETERMINED"
+   }
+  },
+  "probe_rank@R": {
+   "mda_cc": {
+    "mda": 0.5187007874015748,
+    "ci95": [
+     0.4967491276684969,
+     0.5401726209860304
+    ],
+    "ci90": [
+     0.5000485850832823,
+     0.5360935944892534
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_cc_delta": {
+    "mda": 0.5030651340996168,
+    "ci95": [
+     0.47654071464361686,
+     0.5300157854330975
+    ],
+    "ci90": [
+     0.4812546720177285,
+     0.5248451459201906
+    ],
+    "informative_inputs": 291,
+    "pairs": 2610,
+    "verdict": "BLIND"
+   },
+   "mda_dm": {
+    "mda": 0.5296803652968036,
+    "ci95": [
+     0.48452084344337,
+     0.5715269250943982
+    ],
+    "ci90": [
+     0.4922984914623477,
+     0.5651878036626387
+    ],
+    "informative_inputs": 131,
+    "pairs": 1752,
+    "verdict": "INDETERMINATE"
+   },
+   "class": "INDETERMINATE",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.5331224045877002,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.5234795996920708,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.5247343349212166,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.5098241985522234,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.5173109243697479,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 0.6339285714285714,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.3684210526315789,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.6040250320011378,
+   "mda_cc_fit_layers": {
+    "mda": 0.5188542016336578,
+    "ci95": [
+     0.49660947097592256,
+     0.540669255988586
+    ],
+    "ci90": [
+     0.49956686844104675,
+     0.5367972400922161
+    ],
+    "informative_inputs": 305,
+    "pairs": 8937,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_cc_heldout_layer": {
+    "mda": 0.5120772946859904,
+    "informative_inputs": 10,
+    "pairs": 207,
+    "verdict": "UNDETERMINED"
+   }
+  },
+  "neg_KL": {
+   "mda_cc": {
+    "mda": 0.9876421697287839,
+    "ci95": [
+     0.9799172588672797,
+     0.9943441137389515
+    ],
+    "ci90": [
+     0.9812560560290169,
+     0.9935746965272305
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 0.977979274611399,
+    "ci95": [
+     0.9638635594802321,
+     0.9903008526223964
+    ],
+    "ci90": [
+     0.9665467744786823,
+     0.9887821650690966
+    ],
+    "informative_inputs": 228,
+    "pairs": 1544,
+    "verdict": "SIGNAL"
+   },
+   "mda_dm": {
+    "mda": 0.5131278538812786,
+    "ci95": [
+     0.4621224825349584,
+     0.5616231683449867
+    ],
+    "ci90": [
+     0.4713417940671469,
+     0.5531833200410163
+    ],
+    "informative_inputs": 131,
+    "pairs": 1752,
+    "verdict": "INDETERMINATE"
+   },
+   "class": "n/a (control)",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.6897369982202887,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.9807544264819091,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.9912055698057897,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.9782833505687694,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.9926050420168068,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 1.0,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 1.0,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.5
+  },
+  "oracle_margin": {
+   "mda_cc": {
+    "mda": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ],
+    "ci90": [
+     1.0,
+     1.0
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ],
+    "ci90": [
+     1.0,
+     1.0
+    ],
+    "informative_inputs": 228,
+    "pairs": 1544,
+    "verdict": "SIGNAL"
+   },
+   "mda_dm": {
+    "mda": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ],
+    "ci90": [
+     1.0,
+     1.0
+    ],
+    "informative_inputs": 131,
+    "pairs": 1752,
+    "verdict": "SIGNAL"
+   },
+   "class": "n/a (control)",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 1.0,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 1.0,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 1.0,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 1.0,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 1.0,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 1.0,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 1.0,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 1.0
+  },
+  "synthetic": {
+   "mda_cc": {
+    "mda": 0.5433070866141733,
+    "ci95": [
+     0.5257335225358035,
+     0.5601238413717986
+    ],
+    "ci90": [
+     0.5288813467057426,
+     0.5576111836287346
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 0.5297927461139896,
+    "ci95": [
+     0.4993501948703144,
+     0.5632959639644817
+    ],
+    "ci90": [
+     0.5042029209832921,
+     0.5570061405336146
+    ],
+    "informative_inputs": 228,
+    "pairs": 1544,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_dm": {
+    "mda": 0.5507990867579908,
+    "ci95": [
+     0.5129493760957363,
+     0.587197763423842
+    ],
+    "ci90": [
+     0.5206330253494433,
+     0.5814610184534067
+    ],
+    "informative_inputs": 131,
+    "pairs": 1752,
+    "verdict": "SIGNAL"
+   },
+   "class": "n/a (control)",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.5046470239272296,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.5496535796766744,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.532795895932576,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.5610134436401241,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.5442016806722689,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 0.4642857142857143,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.4631578947368421,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.5271227421419429
+  },
+  "synthetic_strong": {
+   "mda_cc": {
+    "mda": 0.5485564304461942,
+    "ci95": [
+     0.5312342159815401,
+     0.5653763422600984
+    ],
+    "ci90": [
+     0.5345078891582354,
+     0.5626793354608641
+    ],
+    "informative_inputs": 305,
+    "pairs": 9144,
+    "verdict": "SIGNAL"
+   },
+   "mda_cc_delta": {
+    "mda": 0.5343264248704663,
+    "ci95": [
+     0.4962102930852931,
+     0.5693168957726928
+    ],
+    "ci90": [
+     0.503763011412823,
+     0.5644986688591339
+    ],
+    "informative_inputs": 228,
+    "pairs": 1544,
+    "verdict": "INDETERMINATE"
+   },
+   "mda_dm": {
+    "mda": 0.5513698630136986,
+    "ci95": [
+     0.5116547252065998,
+     0.5883247327446437
+    ],
+    "ci90": [
+     0.5180021631687868,
+     0.5822056049875606
+    ],
+    "informative_inputs": 131,
+    "pairs": 1752,
+    "verdict": "SIGNAL"
+   },
+   "class": "n/a (control)",
+   "tie_rate_cc": 0.0,
+   "unmeasurable": false,
+   "sensitivity": 0.5590270911607672,
+   "per_cell": {
+    "j7|s0": {
+     "mda_cc": 0.5789068514241724,
+     "pairs_cc": 1299,
+     "tie_rate_cc": 0.0
+    },
+    "j7|s1": {
+     "mda_cc": 0.5529497984609747,
+     "pairs_cc": 2729,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s0": {
+     "mda_cc": 0.532574974146846,
+     "pairs_cc": 1934,
+     "tie_rate_cc": 0.0
+    },
+    "j14|s1": {
+     "mda_cc": 0.5438655462184874,
+     "pairs_cc": 2975,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s0": {
+     "mda_cc": 0.5267857142857143,
+     "pairs_cc": 112,
+     "tie_rate_cc": 0.0
+    },
+    "j21|s1": {
+     "mda_cc": 0.5052631578947369,
+     "pairs_cc": 95,
+     "tie_rate_cc": 0.0
+    }
+   },
+   "clean_auroc": 0.563532925615133
+  },
+  "random@R": {
+   "mda_cc_band95": [
+    0.45729166666666665,
+    0.542344706911636
+   ],
+   "mda_cc_mean": 0.5028969816272967
+  }
+ },
+ "variant": "v2",
+ "n_excluded": {
+  "T": 27,
+  "Fc": 52,
+  "Fn": 25
+ },
+ "delta_position": "own read position per report",
+ "config": {
+  "model": "qwen7b-instruct-chat",
+  "hf_repo": "Qwen/Qwen2.5-7B-Instruct",
+  "revision": "a09a35458c702b33eeacc393d103063234e8bc28",
+  "mmlu_revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+  "format": "chat",
+  "plan": {
+   "max_item_tokens": 256,
+   "n_cal": 200,
+   "n_fit": 1500,
+   "n_fit_noise": 500,
+   "n_test": 600,
+   "layer_fracs": [
+    0.25,
+    0.5,
+    0.75
+   ],
+   "K": 8,
+   "fit_draws": 4,
+   "fit_layers": [
+    0,
+    1
+   ],
+   "grid": [
+    0.125,
+    0.25,
+    0.5,
+    1.0,
+    2.0,
+    4.0,
+    8.0
+   ],
+   "cal_draws": 2,
+   "targets": [
+    0.15,
+    0.3
+   ],
+   "seed_cal": 2001,
+   "seed": 2002,
+   "chunk": 25,
+   "n_equiv": 8,
+   "probe_C": 0.1,
+   "n_random": 100,
+   "min_inputs_cc": 200,
+   "min_inputs_dm": 100,
+   "n_boot": 2000,
+   "rep_slice": [
+    1000,
+    2000
+   ]
+  },
+  "smoke": false,
+  "device": "cuda",
+  "dtype": "bfloat16",
+  "chat_template_sha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f",
+  "read_pos": 15,
+  "chat_token_agreement": 1.0,
+  "n_items_ok": 12750,
+  "n_items_all": 13937,
+  "demo_tokens": 439,
+  "n_layers": 28,
+  "d_model": 3584,
+  "pool_sizes": {
+   "cal": 200,
+   "fit": 1500,
+   "test": 600
+  },
+  "load_seconds": 36.157407999038696,
+  "equivalence": {
+   "max_abs_diff_letters": 0.8316249847412109,
+   "max_abs_diff_verdict": 2.1261367797851562,
+   "argmax_agreement": 0.9375,
+   "n_items": 8
+  },
+  "timing": {
+   "fitnoise": {
+    "seconds": 466.9789242744446,
+    "tokens": 1020442
+   },
+   "fit": {
+    "seconds": 276.9947319030762,
+    "tokens": 118361
+   },
+   "test": {
+    "seconds": 3023.8329162597656,
+    "tokens": 8021000
+   }
+  },
+  "extract_seconds_total": 4259.011509895325,
+  "modal": {
+   "gpu": "L4",
+   "gpu_name": "NVIDIA L4",
+   "torch": "2.15.0+cu132",
+   "this_invocation_hours": 1.1830828617016473,
+   "this_invocation_est_usd": 1.2091106846590836,
+   "note": "a preempted and resumed job only reports its last invocation here; extract_seconds_total likewise"
+  },
+  "analysis_versions": {
+   "torch": "2.15.0",
+   "transformers": "5.24.1",
+   "scikit-learn": "1.9.1",
+   "numpy": "2.5.3",
+   "scipy": "1.18.1",
+   "datasets": "5.2.0"
+  },
+  "launch_git": {
+   "sha": "3261e3f91d6c36548950c4c6134708d76e9bb8e6",
+   "dirty": true
+  }
+ }
+}
