@@ -266,7 +266,10 @@ the code and change no outcome:
   difference was exactly 0.0.
 - **Metrics "exactly as in the v2 analysis."** The code upcast the stored float32 values to
   float64, gave softmax no class, and did not carry the tie rates and the "unmeasurable" flag.
-  It now matches v2 on all four. Recomputed from the committed rows, no verdict, class or
-  outcome changed. Softmax's clean AUROC moved in the fifth decimal in three models, and
-  softmax's class is STATE-READING in all six. No report is tied in more than 0.01% of its
-  comparisons.
+  It now matches v2 on all four. Recomputed from the committed rows:
+  - **Unchanged:** every metric verdict (MDA_CC, MDA_CC|δ, MDA_DM), the classes of `V_fix` and
+    `V_cons`, and every model outcome.
+  - **Changed:** softmax's `class` field, from "n/a (control)" to STATE-READING in all six, now
+    that softmax is classed as in v2; and softmax's clean AUROC, in the fifth decimal in three
+    models.
+  - No report is tied in more than 0.01% of its comparisons.

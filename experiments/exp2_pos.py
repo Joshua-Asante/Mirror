@@ -224,13 +224,33 @@ def item_noise_by_layer(root: str, m: str) -> dict:
     return out
 
 
+def check_items(m: str, Z: dict, manifest: dict, n_test: int):
+    """The rows must be the registered test items of the model, in order, once each, with the
+    addendum-4 exclusion flags of the manifest (results/exp2/items.json)."""
+    from experiments.stage_checks import expected_test_ids
+    ids = np.asarray(Z["ids"]).astype(str).tolist()
+    if ids != expected_test_ids(m, manifest, n_test):
+        raise ValueError(f"{m}: the rows are not the registered test items in order ({len(ids)} rows, "
+                         f"{len(set(ids))} distinct, {n_test} registered)")
+    flags = np.isin(ids, manifest["position_dependent_excluded"])
+    if not np.array_equal(flags, np.asarray(Z["position_dependent"], dtype=bool)):
+        raise ValueError(f"{m}: the position-dependent flags differ from the manifest")
+
+
 def recompute(root: str = os.path.join("results", "exp2"), keys=REGISTERED, plans: dict | None = None) -> dict:
-    """evaluate() on the committed arrays of every registered model."""
+    """evaluate() on the committed arrays of every registered model. For the registered models the
+    rows are first checked against the committed item manifest (check_items)."""
     from experiments.exp2 import plan_for
     rec = {}
+    man_path = os.path.join(root, "items.json")
+    manifest = json.load(open(man_path, encoding="utf-8")) if os.path.exists(man_path) else None
     for m in keys:
         Z = dict(np.load(os.path.join(root, m, "rows_testpos.npz")))
         P = (plans or {}).get(m) or plan_for(m, False)
+        if m in REGISTERED:
+            if manifest is None:
+                raise ValueError(f"{root}: items.json is missing, so the item set of {m} cannot be checked")
+            check_items(m, Z, manifest, plan_for(m, False)["n_test"])
         rec[m] = json.loads(json.dumps(evaluate(Z, P), default=float))
     return rec
 
@@ -248,7 +268,10 @@ def verify(root: str = os.path.join("results", "exp2"), keys=REGISTERED, plans: 
         problems.append(f"rule is {d.get('rule')!r}, not {RULE!r}")
     if sorted(d["models"]) != sorted(keys):
         problems.append(f"readpos.json models {sorted(d['models'])} are not the registered models {sorted(keys)}")
-    rec = recompute(root, keys, plans)
+    try:
+        rec = recompute(root, keys, plans)
+    except ValueError as e:
+        return problems + [str(e)]
     for m in keys:
         saved_all = d["models"].get(m, {})
         saved = {k: v for k, v in saved_all.items() if k not in ADDED_FIELDS}
@@ -278,11 +301,21 @@ def write_from_rows(root: str = os.path.join("results", "exp2")) -> dict:
     launcher-added fields and the run records; stamps the code revision of this recomputation."""
     import hashlib
     import subprocess
+    from experiments.exp2_rdd import close
     path = os.path.join(root, "readpos.json")
     d = json.load(open(path, encoding="utf-8"))
     rec = recompute(root)
     for m in REGISTERED:
-        rec[m].update({k: d["models"][m][k] for k in ADDED_FIELDS if k in d["models"][m]})
+        # the launcher-added fields, from the same sources verify() checks them against; a saved
+        # copy that disagrees with its source is rejected before anything is written
+        ei = ((d.get("extract_info") or {}).get(m) or {}).get("calib_pos")
+        if ei is None:
+            raise ValueError(f"{m}: extract_info has no calib_pos to take the calibration from")
+        derived = {"item_noise_v2": item_noise_from_v2(root, m), "calib_pos": {k: ei[k] for k in CALIB_FIELDS}}
+        saved = {k: d["models"][m].get(k) for k in ADDED_FIELDS}
+        if not close(saved, derived):
+            raise ValueError(f"{m}: the saved item_noise_v2 or calib_pos differs from its source; not regenerating")
+        rec[m].update(derived)
     d["models"], d["overall"] = rec, json.loads(json.dumps(overall(rec), default=float))
     ra = {"command": "python -m experiments.exp2_pos --write-from-rows",
           "analysis_source_sha256": hashlib.sha256(open(__file__, "rb").read()).hexdigest()}
