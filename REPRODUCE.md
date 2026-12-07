@@ -9,7 +9,7 @@ PowerShell, set `$env:PYTHONIOENCODING = "utf-8"` first.
 pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 pip install -r requirements.txt
 python -m scripts.fetch_test_fixtures      # three tokenizers at pinned revisions, a few MB
-python -m pytest -q -rs                    # 86 tests; -rs lists any skips
+python -m pytest -q -rs                    # 91 tests; -rs lists any skips
 ```
 
 Without the fixtures, the tokenizer-dependent tests in `tests/test_exp2.py` skip rather than
@@ -103,9 +103,17 @@ modal run --detach experiments/exp2_modal.py --model qwen7b-base --stages testpo
 modal run --detach experiments/exp2_modal.py --model qwen7b-instruct --stages testpos --spawn
 modal run --detach experiments/exp2_modal.py --model olmo2-7b-base --gpu L40S --stages testpos --spawn
 modal run --detach experiments/exp2_modal.py --model olmo2-7b-instruct --gpu L40S --stages testpos --spawn
+# wait until all six GPU apps have stopped (modal app list). The export refuses a model whose
+# testpos stage has no completion record (testpos_info.json) or whose item ids are not the
+# registered test items, so a run still in progress cannot be exported by mistake.
 modal run experiments/exp2_modal.py --readpos all      # CPU: results/exp2/readpos.json and <model>/rows_testpos.npz
 python -m experiments.exp2_pos --from-rows             # recomputes everything from the committed arrays and compares
+python -m experiments.exp2_pos --write-from-rows       # regenerates readpos.json from those arrays with the current code
 ```
+
+`readpos.json` records `launch_git_sha`, the revision the CPU export ran from. The six GPU runs
+of addendum 8 did not record their own revision. GPU runs launched from now on record it in
+`<stage>_info.json` as `launch_git` (exported in `extract_info.<model>.launch_git`).
 
 ```bash
 # addendum 9: the three Instruct models in their own chat templates (the registered extract and v2 analysis)

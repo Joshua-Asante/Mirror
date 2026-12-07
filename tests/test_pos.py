@@ -55,7 +55,7 @@ def test_verify_catches_edits_and_missing_models(tmp_path):
     import copy
     import json
     import os
-    from experiments.exp2_pos import verify
+    from experiments.exp2_pos import CALIB_FIELDS, RULE, verify
     keys = ("a", "b", "c")
     models = {}
     for i, k in enumerate(keys):
@@ -63,8 +63,10 @@ def test_verify_catches_edits_and_missing_models(tmp_path):
         os.makedirs(tmp_path / k)
         np.savez_compressed(tmp_path / k / "rows_testpos.npz", **Z)
         models[k] = json.loads(json.dumps(evaluate(Z, P), default=float))
-        models[k]["calib_pos"] = {"flags": []}                 # launcher-added: not compared
-    good = {"models": models, "overall": json.loads(json.dumps(overall(models), default=float))}
+        models[k]["calib_pos"] = {f: [] for f in CALIB_FIELDS}  # launcher-added: checked against extract_info
+        models[k]["item_noise_v2"] = None                       # no metrics_v2.json here
+    good = {"rule": RULE, "models": models, "overall": json.loads(json.dumps(overall(models), default=float)),
+            "extract_info": {k: {"calib_pos": {**{f: [] for f in CALIB_FIELDS}, "cal_seconds": 1.0}} for k in keys}}
     plans = {k: P for k in keys}
 
     def check(d):
@@ -75,7 +77,10 @@ def test_verify_catches_edits_and_missing_models(tmp_path):
     for edit in (lambda d: d["models"]["a"]["reports"]["V_cons"]["mda_cc"].update(mda=0.123),
                  lambda d: d["models"]["b"].update(outcome="NOT READ"),
                  lambda d: d["overall"].update(outcome="NOT READ"),
-                 lambda d: d["models"]["c"].update(break_rate_cc=float("inf"))):
+                 lambda d: d["models"]["c"].update(break_rate_cc=float("inf")),
+                 lambda d: d["models"]["a"]["calib_pos"].update(flags=["edited"]),
+                 lambda d: d["models"]["b"].update(item_noise_v2={"class": "BLIND"}),
+                 lambda d: d.update(rule="something else")):
         d = copy.deepcopy(good)
         edit(d)
         assert check(d)
@@ -105,3 +110,44 @@ def test_validity_precedence():
     assert res(False, softmax="UNDETERMINED") == NT              # softmax checked only when testable
     assert res(False, blind=0.5) == INVALID                      # mechanical checks precede NOT TESTABLE
     assert res(False, oracle=0.9) == INVALID
+    assert res(True, blind=float("nan")) == INVALID              # a NaN difference must fail, not pass
+    assert res(False, blind=float("inf")) == INVALID
+
+
+def test_overall_excludes_invalid_models():
+    m = lambda o, x=0.6: {"outcome": o, "reports": {"V_fix": {"mda_cc": {"mda": x}}}}
+    o = overall({**{f"m{i}": m(READS) for i in range(3)}, "bad": m(INVALID, 0.1), "nt": m(NT, 0.1)})
+    assert o["outcome"] == READS and o["n_testable"] == 3 and o["n_invalid"] == 1
+    assert abs(o["mean_V_fix_mda_cc"] - 0.6) < 1e-12              # INVALID and NOT TESTABLE are not in the mean
+
+
+def test_all_ties_are_flagged_unmeasurable():
+    """Registered check 4: a report tied in more than 5% of comparisons is unmeasurable, not blind.
+    Giving every draw its question's clean T_X ties every V_fix pair."""
+    Z = rows("blind", seed=4)
+    for X in "ABCD":
+        Z["T_" + X][:] = Z["T_" + X][:, :1]
+    v = evaluate(Z, P)["reports"]["V_fix"]
+    assert v["tie_rate_cc"] == 1.0 and v["unmeasurable"]
+    from experiments.exp2_pos import line
+    r = evaluate(Z, P)
+    assert "UNMEASURABLE" in line("m", r)
+
+
+def test_evaluate_mirrors_v2_fields_and_precision():
+    """As in the v2 analysis: softmax gets a class (oracle_margin does not), tie rates and the
+    unmeasurable flag are carried, and scores are computed on the stored float32 values."""
+    from mirror.metrics import auroc
+    Z = rows("reads", seed=3)
+    r = evaluate(Z, P)
+    assert r["reports"]["softmax"]["class"] != "n/a (control)"
+    assert r["reports"]["oracle_margin"]["class"] == "n/a (control)"
+    for name in ("V_fix", "V_cons", "softmax"):
+        rep = r["reports"][name]
+        assert rep["tie_rate_cc"] is not None and rep["unmeasurable"] == (rep["tie_rate_cc"] > 0.05)
+        assert all("tie_rate_cc" in c for c in rep["per_cell"].values())
+    L = Z["letters"]
+    lsm = L - np.logaddexp.reduce(L, axis=-1, keepdims=True)           # float32, as v2
+    assert lsm.dtype == np.float32
+    corr = L.argmax(-1) == Z["gold"][:, None]
+    assert r["reports"]["softmax"]["clean_auroc"] == float(auroc(lsm.max(-1)[:, 0], corr[:, 0]))

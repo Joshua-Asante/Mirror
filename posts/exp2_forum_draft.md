@@ -66,7 +66,7 @@ the question clean and perturbed only the answer position.
 - **Result.** The noise broke 18–23% of answers, but the check barely tracked which ones:
   within about 0.02 of chance in every model, against 0.55–0.63 under question noise.
 - **Registered outcome:** inconclusive. No model met the bar for reading; two were blind and
-  three were near chance but unresolved.
+  three were near chance but unresolved (a small effect there is not ruled out).
 - **The catch.** The noise reaches later tokens only above the layer where it is added. So
   this does not rule out reading that position at shallower layers. One interpretation is
   that the check depends mainly on the question, but it rests on comparing two different

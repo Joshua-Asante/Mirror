@@ -53,6 +53,20 @@ def test_read_noise_matches_a_full_recompute(runner):
     assert not np.allclose(res["T_A"][0], res["T_A"][1], atol=1e-4)
 
 
+def test_full_recompute_never_adds_read_noise_to_ik(runner):
+    """IK has no answer position; the reference path must ignore read-position noise for it,
+    as run_item does."""
+    ids = runner.item_ids(ITEM)
+    _, bn = rows_and_noise(runner)
+    nr = {j: v[1] for j, v in bn.items() if float(v[1].abs().max()) > 0}
+    assert nr
+    _, v_clean = runner.full_recompute(ids, None, "IK")
+    _, v_noisy = runner.full_recompute(ids, None, "IK", read_noise_row=nr)
+    assert v_clean == v_noisy
+    res = runner.run_item(ids, None, len(bn[next(iter(bn))]), BR, branch_noise=bn, share_item=True)
+    assert abs(v_noisy - float(res["IK"][1])) < 1e-4
+
+
 def test_shared_item_equals_per_row_item_when_clean(runner):
     ids = runner.item_ids(ITEM)
     a = runner.run_item(ids, None, 3, BR)

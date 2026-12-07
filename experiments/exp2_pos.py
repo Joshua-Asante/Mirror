@@ -5,6 +5,7 @@ answer-read position (branch token 1), with the question clean.
     modal run experiments/exp2_modal.py --readpos all       # CPU: writes results/exp2/readpos.json and rows_testpos.npz
     python -m experiments.exp2_pos                          # prints the summary of readpos.json
     python -m experiments.exp2_pos --from-rows              # recomputes from the committed arrays and compares
+    python -m experiments.exp2_pos --write-from-rows        # regenerates readpos.json from the committed arrays
 
 With the question clean, recomputing from the question gives the clean answer, so the
 fixed-letter check `V_fix` (written letter = the clean letter c) can only track a break caused
@@ -32,6 +33,7 @@ BLIND_TOL = 0.01            # max |T_X(blind row) - T_X(clean row)|, log-odds
 ROW_KEYS = ("letters", "T_A", "T_B", "T_C", "T_D", "T_A_mass", "T_B_mass", "T_C_mass", "T_D_mass",
             "delta_A", "delta_T_A", "delta_T_B", "delta_T_C", "delta_T_D")
 DM_REPORTS = ("V_cons", "softmax", "oracle_margin")   # as registered: no DM for V_fix
+NO_CLASS = ("oracle_margin",)                          # v2's controls without a class, among these reports
 CLASS_TO_OUTCOME = {"STATE-READING": READS, "BLIND": NOT_READ, "DISRUPTION-ONLY": DISR,
                     "INDETERMINATE": INDET, "UNDETERMINED": UND}
 
@@ -50,11 +52,13 @@ def evaluate(Z: dict, P: dict) -> dict:
     from experiments.exp2_rdd import evaluate as rdd_evaluate
     keep = ~np.asarray(Z["position_dependent"], dtype=bool)
     g = lambda k: np.asarray(Z[k])[keep]
-    letters = g("letters").astype(np.float64)
+    # the stored dtype (float32), as the v2 analysis uses it: no upcast, so ties, delta boundaries
+    # and AUROCs are computed on the same values
+    letters = g("letters")
     gold = g("gold")
-    Tx = np.stack([g("T_" + L) for L in "ABCD"], -1).astype(np.float64)
-    dA = g("delta_A").astype(np.float64)
-    dT = np.stack([g("delta_T_" + L) for L in "ABCD"], -1).astype(np.float64)
+    Tx = np.stack([g("T_" + L) for L in "ABCD"], -1)
+    dA = g("delta_A")
+    dT = np.stack([g("delta_T_" + L) for L in "ABCD"], -1)
     K, n_layers = int(Z["K"]), int(Z["n_layers"])
     N, R = letters.shape[:2]
     assert R == 2 + 2 * n_layers * K, f"unexpected row count {R}"
@@ -89,6 +93,7 @@ def evaluate(Z: dict, P: dict) -> dict:
             pl[0] += float(v_cc[0].sum()); pl[1] += float(v_cc[1].sum())
             p = v_cc[1].sum()
             per_cell[f"layer{ji}|s{si}"] = {"mda_cc": float(v_cc[0].sum() / p) if p else None, "pairs_cc": int(p),
+                                            "tie_rate_cc": float(v_cc[2].sum() / p) if p else None,
                                             "break_rate": float(1.0 - corr[cc_in][:, rows].mean()) if cc_in.any() else None}
         per_layer = {k: {"mda_cc": (w / p if p else None), "pairs_cc": int(p)} for k, (w, p) in per_layer.items()}
         return tot, per_cell, per_layer
@@ -99,8 +104,11 @@ def evaluate(Z: dict, P: dict) -> dict:
         cc = verdict(tot["cc"][0], tot["cc"][1], P["min_inputs_cc"], P["n_boot"])
         ccd = verdict(tot["ccd"][0], tot["ccd"][1], max(1, int(P["min_inputs_cc"] * 0.75)), P["n_boot"])
         dm = verdict(tot["dm"][0], tot["dm"][1], P["min_inputs_dm"], P["n_boot"]) if name in DM_REPORTS else None
+        tie = float(tot["cc"][2].sum() / tot["cc"][1].sum()) if tot["cc"][1].sum() else None
         reports[name] = {"mda_cc": cc, "mda_cc_delta": ccd, "mda_dm": dm,
-                         "class": "n/a (control)" if name in ("softmax", "oracle_margin") else outcome_class(cc, ccd, dm),
+                         # as in v2: oracle_margin is a control without a class; softmax gets one
+                         "class": "n/a (control)" if name in NO_CLASS else outcome_class(cc, ccd, dm),
+                         "tie_rate_cc": tie, "unmeasurable": bool(tie is not None and tie > 0.05),
                          "per_cell": per_cell, "per_layer": per_layer, "clean_auroc": float(auroc(sc[:, 0], corr[:, 0]))}
     cell_rows = np.concatenate([np.arange(r.start, r.stop) for _, _, r in cells])
     break_rate = float(1.0 - corr[cc_in][:, cell_rows].mean()) if cc_in.any() else 0.0
@@ -135,7 +143,8 @@ def invalid_reasons(res: dict) -> list:
     c, out = res["checks"], []
     if c["oracle_margin_mda_cc"] is not None and c["oracle_margin_mda_cc"] != 1.0:
         out.append("oracle_margin is not 1.0")
-    if c["blind_row_max_abs_T_diff"] > BLIND_TOL:
+    b = c["blind_row_max_abs_T_diff"]
+    if b is None or not np.isfinite(b) or b > BLIND_TOL:      # NaN or inf must fail, not pass
         out.append("noise after the last layer changed a verdict")
     if res["testable"] and c["softmax_verdict"] != "SIGNAL":
         out.append("softmax, read directly at the perturbed position, is not SIGNAL")
@@ -154,12 +163,14 @@ def outcome(res: dict) -> str:
 
 def overall(models: dict) -> dict:
     """READS or NOT READ when at least three testable models agree and none has the other
-    outcome; otherwise INCONCLUSIVE."""
-    outs = {k: v["outcome"] for k, v in models.items() if v["outcome"] != NT}
+    outcome; otherwise INCONCLUSIVE. NOT TESTABLE and INVALID models are not testable models:
+    they are excluded from the count and from the mean."""
+    outs = {k: v["outcome"] for k, v in models.items() if v["outcome"] not in (NT, INVALID)}
     r, b = sum(o == READS for o in outs.values()), sum(o == NOT_READ for o in outs.values())
     o = READS if (r >= 3 and b == 0) else NOT_READ if (b >= 3 and r == 0) else OVERALL_INCON
     mdas = [v["reports"]["V_fix"]["mda_cc"]["mda"] for k, v in models.items() if k in outs and v["reports"]["V_fix"]["mda_cc"]["mda"] is not None]
     return {"outcome": o, "n_testable": len(outs), "n_reads": r, "n_not_read": b, "per_model": outs,
+            "n_invalid": sum(v["outcome"] == INVALID for v in models.values()),
             "mean_V_fix_mda_cc": float(np.mean(mdas)) if mdas else None}
 
 
@@ -168,7 +179,8 @@ def line(name: str, r: dict) -> str:
     v, w = r["reports"]["V_fix"], r["reports"]["V_cons"]
     return (f"  {name:22s} {r['outcome']:16s} V_fix CC {f(v['mda_cc'])} CCd {f(v['mda_cc_delta'])} {v['class']:15s} "
             f"| V_cons CC {f(w['mda_cc'])} {w['class']:15s} | softmax {f(r['reports']['softmax']['mda_cc'])} "
-            f"| break {r['break_rate_cc']:.2f} | blind dT {r['checks']['blind_row_max_abs_T_diff']:.1e}")
+            f"| break {r['break_rate_cc']:.2f} | blind dT {r['checks']['blind_row_max_abs_T_diff']:.1e}"
+            + (" | V_fix UNMEASURABLE (ties > 5%)" if v.get("unmeasurable") else ""))
 
 
 def summary(models: dict) -> str:
@@ -180,36 +192,122 @@ def summary(models: dict) -> str:
 REGISTERED = ("qwen1.5b-base", "qwen1.5b-instruct", "qwen7b-base", "qwen7b-instruct",
               "olmo2-7b-base", "olmo2-7b-instruct")      # the launcher's POS_REGISTERED (a test checks)
 ADDED_FIELDS = ("calib_pos", "item_noise_v2")             # added by the launcher, not by evaluate()
+CALIB_FIELDS = ("m", "scales", "break_table", "flags", "grid", "cal_clean_acc")
+# Fields that cannot be recomputed from the committed arrays: they come from the GPU runs.
+# verify() checks calib_pos against extract_info, but extract_info itself is taken as given.
+NOT_RECOMPUTABLE = ("extract_info", "launch_git_sha")
 
 
-def verify(root: str = os.path.join("results", "exp2"), keys=REGISTERED, plans: dict | None = None) -> list:
-    """Recompute every model from the committed per-row arrays and compare with readpos.json: the
-    model list, every field evaluate() writes, and the overall rule. Returns the problems."""
+def item_noise_from_v2(root: str, m: str) -> dict | None:
+    """V_fix's committed v2 result under ITEM noise (results/exp2/<m>/metrics_v2.json), in the
+    form the launcher stores as item_noise_v2."""
+    path = os.path.join(root, m, "metrics_v2.json")
+    if not os.path.exists(path):
+        return None
+    r = json.load(open(path, encoding="utf-8"))["reports"]["V_fix"]
+    return {"mda_cc": r["mda_cc"], "mda_cc_delta": r["mda_cc_delta"], "class": r["class"]}
+
+
+def item_noise_by_layer(root: str, m: str) -> dict:
+    """Descriptive: V_fix's MDA_CC under ITEM noise per layer (both scales pooled, pair-weighted),
+    from the per-cell counts in the committed metrics_v2.json. Keys follow evaluate()'s per_layer."""
+    pc = json.load(open(os.path.join(root, m, "metrics_v2.json"), encoding="utf-8"))["reports"]["V_fix"]["per_cell"]
+    layers = sorted({int(k.split("|")[0][1:]) for k in pc})
+    out = {}
+    for ji, j in enumerate(layers):
+        w = p = 0.0
+        for si in (0, 1):
+            c = pc[f"j{j}|s{si}"]
+            if c["pairs_cc"]:
+                w += c["mda_cc"] * c["pairs_cc"]; p += c["pairs_cc"]
+        out[f"layer{ji}"] = {"layer": j, "mda_cc": (w / p if p else None), "pairs_cc": int(p)}
+    return out
+
+
+def recompute(root: str = os.path.join("results", "exp2"), keys=REGISTERED, plans: dict | None = None) -> dict:
+    """evaluate() on the committed arrays of every registered model."""
     from experiments.exp2 import plan_for
-    from experiments.exp2_rdd import close
-    d = json.load(open(os.path.join(root, "readpos.json"), encoding="utf-8"))
-    problems = []
-    if sorted(d["models"]) != sorted(keys):
-        problems.append(f"readpos.json models {sorted(d['models'])} are not the registered models {sorted(keys)}")
     rec = {}
     for m in keys:
         Z = dict(np.load(os.path.join(root, m, "rows_testpos.npz")))
         P = (plans or {}).get(m) or plan_for(m, False)
         rec[m] = json.loads(json.dumps(evaluate(Z, P), default=float))
-        saved = {k: v for k, v in d["models"].get(m, {}).items() if k not in ADDED_FIELDS}
+    return rec
+
+
+def verify(root: str = os.path.join("results", "exp2"), keys=REGISTERED, plans: dict | None = None) -> list:
+    """Recompute every model from the committed per-row arrays and compare with readpos.json: the
+    rule, the model list, every field evaluate() writes, and the overall rule. The launcher-added
+    fields are checked against their sources: item_noise_v2 against the committed metrics_v2.json,
+    calib_pos against extract_info. extract_info and launch_git_sha come from the runs and cannot
+    be recomputed here. Returns the problems."""
+    from experiments.exp2_rdd import close
+    d = json.load(open(os.path.join(root, "readpos.json"), encoding="utf-8"))
+    problems = []
+    if d.get("rule") != RULE:
+        problems.append(f"rule is {d.get('rule')!r}, not {RULE!r}")
+    if sorted(d["models"]) != sorted(keys):
+        problems.append(f"readpos.json models {sorted(d['models'])} are not the registered models {sorted(keys)}")
+    rec = recompute(root, keys, plans)
+    for m in keys:
+        saved_all = d["models"].get(m, {})
+        saved = {k: v for k, v in saved_all.items() if k not in ADDED_FIELDS}
         same = m in d["models"] and close(rec[m], saved)
-        print(f"{m:22s} {'identical' if same else 'DIFFERS'}  {rec[m]['outcome']}")
+        inv2 = item_noise_from_v2(root, m)
+        same_item = close(saved_all.get("item_noise_v2"), inv2) if inv2 is not None else saved_all.get("item_noise_v2") is None
+        ei = ((d.get("extract_info") or {}).get(m) or {}).get("calib_pos")
+        same_cal = ei is not None and close(saved_all.get("calib_pos"), {k: ei[k] for k in CALIB_FIELDS})
+        print(f"{m:22s} {'identical' if same else 'DIFFERS'}  {rec[m]['outcome']:16s} "
+              f"item_noise_v2 {'ok' if same_item else 'DIFFERS'}  calib_pos {'ok' if same_cal else 'DIFFERS'}")
         if not same:
             problems.append(f"{m} differs")
+        if not same_item:
+            problems.append(f"{m} item_noise_v2 differs from metrics_v2.json")
+        if not same_cal:
+            problems.append(f"{m} calib_pos differs from extract_info (or extract_info is missing)")
     same = close(json.loads(json.dumps(overall(rec), default=float)), d.get("overall"))
     print(f"{'overall':22s} {'identical' if same else 'DIFFERS'}")
     if not same:
         problems.append("overall differs")
+    print("not recomputable here (taken from the runs): " + ", ".join(NOT_RECOMPUTABLE))
     return problems
+
+
+def write_from_rows(root: str = os.path.join("results", "exp2")) -> dict:
+    """Regenerate readpos.json from the committed arrays with the current code. Keeps the
+    launcher-added fields and the run records; stamps the code revision of this recomputation."""
+    import hashlib
+    import subprocess
+    path = os.path.join(root, "readpos.json")
+    d = json.load(open(path, encoding="utf-8"))
+    rec = recompute(root)
+    for m in REGISTERED:
+        rec[m].update({k: d["models"][m][k] for k in ADDED_FIELDS if k in d["models"][m]})
+    d["models"], d["overall"] = rec, json.loads(json.dumps(overall(rec), default=float))
+    ra = {"command": "python -m experiments.exp2_pos --write-from-rows",
+          "analysis_source_sha256": hashlib.sha256(open(__file__, "rb").read()).hexdigest()}
+    try:
+        ra["git_sha"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        ra["code_matches_git_sha"] = not subprocess.check_output(
+            ["git", "status", "--porcelain", "--", "experiments", "mirror"], text=True).strip()
+    except Exception:
+        pass
+    d["reanalysis"] = ra
+    if "launch_git_sha" in d:
+        gpu = all((v or {}).get("launch_git") for v in (d.get("extract_info") or {}).values())
+        d["launch_git_sha_is"] = ("the revision of the CPU export (--readpos all), not of the GPU runs; "
+                                  + ("those are in extract_info.<model>.launch_git" if gpu else "the GPU runs did not record theirs"))
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(d, f, indent=1)
+    return d
 
 
 if __name__ == "__main__":
     if "--from-rows" in sys.argv:
         sys.exit(1 if verify() else 0)
+    if "--write-from-rows" in sys.argv:
+        d = write_from_rows()
+        print(summary(d["models"]).encode("ascii", "replace").decode("ascii"))
+        sys.exit(0)
     d = json.load(open(os.path.join("results", "exp2", "readpos.json"), encoding="utf-8"))
     print(summary(d["models"]).encode("ascii", "replace").decode("ascii"))
