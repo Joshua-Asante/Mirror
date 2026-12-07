@@ -9,6 +9,7 @@
     modal run experiments/exp2_modal.py --rdd all                                            # addendum 7 -> rdd.json, rows_*.npz
     modal run --detach experiments/exp2_modal.py --model qwen7b-base --stages testpos --spawn   # addendum 8, GPU
     modal run experiments/exp2_modal.py --readpos all                                        # addendum 8 -> readpos.json
+    modal run --detach experiments/exp2_modal.py --model qwen7b-instruct-chat --stages download,extract --spawn   # addendum 9
 
 Stages: download (CPU) -> extract (one L4 GPU, chunked and resumable) -> analyze (CPU).
 Weights, datasets and per-chunk activations live on the Volume `mirror-cache`; only the compact
@@ -50,8 +51,8 @@ def download(model: str):
     from datasets import load_dataset
     from huggingface_hub import snapshot_download
 
-    from experiments.exp2 import MMLU, MODELS
-    repo, rev = MODELS[model]
+    from experiments.exp2 import MMLU, MODELS, base_key
+    repo, rev = MODELS[base_key(model)]
     snapshot_download(repo, revision=rev, allow_patterns=["*.json", "*.safetensors", "merges.txt", "vocab.json"])
     load_dataset(MMLU[0], MMLU[1], revision=MMLU[2])
     volume.commit()
@@ -398,7 +399,9 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
                 d = json.loads(data.decode("utf-8"))
                 try:
                     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
-                    dirty = bool(subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip())
+                    # the code only: untracked notes or result files elsewhere do not make the analysis code dirty
+                    dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "experiments", "mirror"],
+                                                capture_output=True, text=True).stdout.strip())
                 except Exception:
                     sha, dirty = None, None
                 d.setdefault("config", {})["launch_git"] = {"sha": sha, "dirty": dirty}

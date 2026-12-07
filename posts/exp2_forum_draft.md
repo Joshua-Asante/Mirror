@@ -72,6 +72,20 @@ the question clean and perturbed only the answer position.
   that the check depends mainly on the question, but it rests on comparing two different
   perturbations, which we registered as descriptive.
 
+**Does the plain prompt format matter?** Every run above used one plain few-shot format, the
+same for Base and Instruct. In another pre-registered follow-up we re-ran the three Instruct
+models in their own chat templates.
+- **Before answering:** the report stayed weak within a question in chat (0.52–0.53), within
+  about 0.01 of the plain format. That is below our 0.53 bar for a signal, though each
+  interval excludes chance. The registered comparison was inconclusive, because only one model
+  could be counted.
+- **After answering:** the outcome depends on a rule change, so we give both. Under the rule in
+  force when the GPU runs launched, it was inconclusive: two models the same in both formats,
+  and Qwen-7B Instruct 0.044 higher in chat. After launch, and before any output was seen, we
+  revised the rule in response to a review: a chat run that fails the cached-path numerical
+  check is excluded. Qwen-7B Instruct's chat run failed it, and under the revised rule the
+  check was format-robust by a vote over the remaining two models.
+
 ![Matched-draw AUROC by report](https://github.com/Joshua-Asante/Mirror/raw/exp2-v1/results/exp2/figures/mda_by_report_v2.png)
 
 ## Secondary finding: self-checking is mostly letter checking
@@ -86,8 +100,8 @@ whether the letter looks right to a working reader.
 - **The effects are small.** The best self-report reaches about 0.64 on a scale where 0.5 is
   chance.
 - **Narrow scope.** One task (MMLU, very likely in training data), one kind of perturbation
-  (Gaussian noise, mostly at ¼ and ½ depth), two model families, plain-text prompts rather than
-  chat templates.
+  (Gaussian noise, mostly at ¼ and ½ depth), two model families, plain-text prompts (chat
+  templates were tried for the Instruct models only).
 - **Imperfect controls.** Our "moved to the right answer vs to another wrong one" test can be
   passed by a pure disruption measure in two models, so it doesn't fully separate reading
   correctness from reacting to disruption.
@@ -113,12 +127,14 @@ training; Kadavath et al. (2022), whose P(IK) and P(True) prompts we adapted.
 ## Data, code, pre-registrations
 
 Everything is at [github.com/Joshua-Asante/Mirror](https://github.com/Joshua-Asante/Mirror):
-- the pre-registration and eight addenda, each committed before the runs it governs;
+- the pre-registration and nine addenda, each committed before the runs it governs (addendum
+  9's second revision came after its runs started and before any output was seen; its text
+  says which rule changed);
 - every per-question output and scorecard, which regenerate byte-for-byte;
 - the code review and its corrections, and the failed predictions.
 
-Compute cost: about $17 on Modal.
+Compute cost: about $20 on Modal.
 
 Feedback I'd most like:
 1. Is there a better control than ours for "reads correctness" vs "reacts to disruption"?
-2. Would chat-template prompts or natural (unperturbed) errors change the picture?
+2. Would natural (unperturbed) errors change the picture?

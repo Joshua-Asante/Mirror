@@ -31,6 +31,22 @@ MODELS = {
     "olmo2-7b-instruct": ("allenai/OLMo-2-1124-7B-Instruct", "470b1fba1ae01581f270116362ee4aa1b97f4c84"),
 }
 MMLU = ("cais/mmlu", "all", "c30699e8356da336a370243923dbaf21066bb9fe")
+# addendum 9: "<instruct key>-chat" runs that model in its own chat template (mirror.llm.chat_format)
+CHAT_SUFFIX = "-chat"
+CHAT_REGISTERED = ("qwen1.5b-instruct-chat", "qwen7b-instruct-chat", "olmo2-7b-instruct-chat")
+
+
+def base_key(model_key: str) -> str:
+    """The MODELS entry behind a run key ("qwen7b-instruct-chat" -> "qwen7b-instruct")."""
+    if model_key.endswith(CHAT_SUFFIX):
+        k = model_key[:-len(CHAT_SUFFIX)]
+        assert k.endswith("-instruct"), "chat templates are for the Instruct models only"
+        return k
+    return model_key
+
+
+def is_chat(model_key: str) -> bool:
+    return model_key.endswith(CHAT_SUFFIX)
 
 PLAN = dict(max_item_tokens=256, n_cal=200, n_fit=1500, n_fit_noise=500, n_test=1000,
             layer_fracs=(0.25, 0.5, 0.75), K=8, fit_draws=4, fit_layers=(0, 1),  # indices into layers
@@ -66,14 +82,16 @@ def load_everything(model_key: str, P: dict, device: str, dtype: str):
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     from mirror import llm
-    repo, rev = MODELS[model_key]
+    repo, rev = MODELS[base_key(model_key)]
     tok = AutoTokenizer.from_pretrained(repo, revision=rev)
     kw = {"device_map": "cuda"} if device == "cuda" else {}   # load straight onto the GPU
     model = AutoModelForCausalLM.from_pretrained(repo, revision=rev, dtype=getattr(torch, dtype), **kw).to(device).eval()
     ds = load_dataset(MMLU[0], MMLU[1], revision=MMLU[2])
     items = llm.build_items(ds["test"])
     pl = llm.pools(items, tok, P["max_item_tokens"], P["n_cal"], P["n_fit"], P["n_test"])
-    runner = llm.TreeRunner(model, tok, llm.demo_block(ds["dev"]), device=device)
+    fmt = llm.chat_format(tok, ds["dev"]) if is_chat(model_key) else None
+    runner = llm.TreeRunner(model, tok, llm.demo_block(ds["dev"]), device=device, fmt=fmt)
+    runner.chat_template_sha256 = fmt["template_sha256"] if fmt else None
     return runner, pl
 
 
@@ -148,7 +166,9 @@ def run_stage(runner, items, stage: str, calib: dict | None, P: dict, out_dir: s
                 rows = row_specs("test" if stage in ("tdelta", "testrep") else stage, calib, P, layers, n)  # same rows / noise design as test
                 noise = llm.make_noise(it.id, rows, L, runner.d, seed)
                 cap = (layers + [n]) if stage == "clean" else ()
-                res = runner.run_item(ids, noise, len(rows), branches, capture_item_layers=cap, want_delta=(stage == "tdelta"))
+                # chat runs (addendum 9) record disruption in the test pass itself instead of a replay
+                wd = stage == "tdelta" or (stage == "test" and getattr(runner, "fmt_name", "plain") == "chat")
+                res = runner.run_item(ids, noise, len(rows), branches, capture_item_layers=cap, want_delta=wd)
             rms = res.pop("item_rms")
             if stage == "clean":
                 for j, v in rms.items():
@@ -392,6 +412,21 @@ def _subset(Z: dict, keep: np.ndarray) -> dict:
     return {k: v[keep] for k, v in Z.items()}
 
 
+def disruption_source(out: str, T: dict) -> tuple[dict, bool]:
+    """Where v2 takes disruption at each report's own read position from: the tdelta replay, or,
+    for chat-format extractions only (addendum 9), the test pass itself. Returns (arrays, from_test)."""
+    if os.path.isdir(os.path.join(out, "tdelta")):
+        TD = load_stage(os.path.join(out, "tdelta"))
+        assert (TD["ids"] == T["ids"]).all(), "tdelta must replay the test items in the same order"
+        return TD, False
+    ip = os.path.join(out, "extract_info.json")
+    fmt = json.load(open(ip, encoding="utf-8")).get("format") if os.path.exists(ip) else None
+    assert fmt == "chat", ("v2 needs the tdelta replay; disruption from the test pass is accepted only for an "
+                           f"extraction recorded as chat format (addendum 9), and this one is {fmt!r}")
+    assert "delta_A" in T, "v2 needs the tdelta replay or disruption recorded in the test stage"
+    return T, True
+
+
 def analyze(out: str, P: dict, log=print, variant: str = "registered", excluded: set | None = None) -> dict:
     """variant: "registered" = as pre-registered; "excl" = position-dependent items removed from
     fit and test; "v2" = "excl" plus disruption measured at each report's own read position
@@ -406,10 +441,9 @@ def analyze(out: str, P: dict, log=print, variant: str = "registered", excluded:
     Fc = load_stage(os.path.join(out, "fit"))
     Fn = load_stage(os.path.join(out, "fitnoise"))
     n_excluded = {}
-    TD = None
+    TD, td_from_test = None, False
     if variant == "v2":
-        TD = load_stage(os.path.join(out, "tdelta"))
-        assert (TD["ids"] == T["ids"]).all(), "tdelta must replay the test items in the same order"
+        TD, td_from_test = disruption_source(out, T)
     if variant != "registered":
         excluded = position_dependent_ids() if excluded is None else excluded
         for name in ("T", "Fc", "Fn"):
@@ -504,9 +538,15 @@ def analyze(out: str, P: dict, log=print, variant: str = "registered", excluded:
                      "V_fix": dT[idx[:, None], np.arange(R)[None, :], c[:, None]],
                      "V_cons": np.take_along_axis(dT, a[..., None], -1)[..., 0]}
         Tx2 = np.stack([TD["T_" + L] for L in "ABCD"], -1)
-        tdelta_check = {"T_max_abs_diff_vs_test": float(np.abs(Tx2 - Tx).max()),
-                        "letters_max_abs_diff_vs_test": float(np.abs(TD["letters"] - T["letters"]).max()),
-                        "T_bit_identical": bool(np.array_equal(Tx2, Tx))}
+        if td_from_test:    # the same arrays: a replay comparison would compare them with themselves
+            tdelta_check = {"source": "test stage (recorded in the same pass)", "T_max_abs_diff_vs_test": None,
+                            "letters_max_abs_diff_vs_test": None, "T_bit_identical": None,
+                            "replay_comparison": "not applicable: no separate replay"}
+        else:
+            tdelta_check = {"source": "tdelta replay",
+                            "T_max_abs_diff_vs_test": float(np.abs(Tx2 - Tx).max()),
+                            "letters_max_abs_diff_vs_test": float(np.abs(TD["letters"] - T["letters"]).max()),
+                            "T_bit_identical": bool(np.array_equal(Tx2, Tx))}
 
     # ---- cells ------------------------------------------------------------------------------
     cells = [(ji, si, slice(1 + (ji * 2 + si) * K, 1 + (ji * 2 + si + 1) * K)) for ji in range(len(layers)) for si in range(2)]
@@ -624,11 +664,18 @@ def run_all(model_key: str, out: str, smoke: bool, device: str = "cpu", dtype: s
             log=print, after_chunk=None, variant: str = "registered") -> dict:
     P = plan_for(model_key, smoke)
     os.makedirs(out, exist_ok=True)
-    info = {"model": model_key, "hf_repo": MODELS[model_key][0], "revision": MODELS[model_key][1], "mmlu_revision": MMLU[2],
+    info = {"model": model_key, "hf_repo": MODELS[base_key(model_key)][0], "revision": MODELS[base_key(model_key)][1],
+            "mmlu_revision": MMLU[2], "format": "chat" if is_chat(model_key) else "plain",
             "plan": P, "smoke": smoke, "device": device, "dtype": dtype}
     if "extract" in stages:
         t0 = time.time()
         runner, pl = load_everything(model_key, P, device, dtype)
+        info.update({"chat_template_sha256": getattr(runner, "chat_template_sha256", None), "read_pos": runner.read_pos})
+        if is_chat(model_key):   # addendum 9: piecewise tokenization equals whole-string tokenization?
+            from mirror import llm
+            fm = runner.fmt
+            ok = [llm.chat_token_check(runner.tok, fm, it.question, it.options, b) for it in pl["test"] for b in fm["branches"]]
+            info["chat_token_agreement"] = float(np.mean(ok))
         info.update({"n_items_ok": pl["n_ok"], "n_items_all": pl["n_all"], "demo_tokens": runner.D, "n_layers": runner.n,
                      "d_model": runner.d, "pool_sizes": {k: len(pl[k]) for k in ("cal", "fit", "test")},
                      "load_seconds": time.time() - t0})

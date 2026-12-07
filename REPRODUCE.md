@@ -8,8 +8,8 @@ PowerShell, set `$env:PYTHONIOENCODING = "utf-8"` first.
 ```bash
 pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 pip install -r requirements.txt
-python -m scripts.fetch_test_fixtures      # two tokenizers at pinned revisions, a few MB
-python -m pytest -q -rs                    # 83 tests; -rs lists any skips
+python -m scripts.fetch_test_fixtures      # five tokenizers at pinned revisions, a few MB
+python -m pytest -q -rs                    # 105 tests; -rs lists any skips
 ```
 
 Without the fixtures, the tokenizer-dependent tests in `tests/test_exp2.py` skip rather than
@@ -33,7 +33,7 @@ commands regenerate every comparison, scorecard and figure from them:
 ```bash
 python -m experiments.exp2_compare                      # comparisons.json
 python -m experiments.exp2_compare --variant excl       # comparisons_excl.json
-python -m experiments.exp2_compare --variant v2         # comparisons_v2.json
+python -m experiments.exp2_compare --variant v2         # comparisons_v2.json (original plain runs only; chat runs are in chat.json)
 python -m experiments.exp2_score                        # scorecard.json      (registered)
 python -m experiments.exp2_score --variant excl         # scorecard_excl.json
 python -m experiments.exp2_score --variant v2           # scorecard_v2.json
@@ -121,6 +121,16 @@ the invocation only. A rerun against the same volume reuses existing chunks, so 
 produced each chunk is recorded separately, in `<run>/chunk_origins.json` and `chunk_origins` in
 the same record. A reused chunk keeps its launch, or "unknown" if it predates the record.
 
+```bash
+# addendum 9: the three Instruct models in their own chat templates (the registered extract and v2 analysis)
+modal run --detach experiments/exp2_modal.py --model qwen1.5b-instruct-chat --stages download,extract --spawn
+modal run --detach experiments/exp2_modal.py --model qwen7b-instruct-chat --stages download,extract --spawn
+modal run --detach experiments/exp2_modal.py --model olmo2-7b-instruct-chat --gpu L40S --stages download,extract --spawn
+modal run experiments/exp2_modal.py --model qwen1.5b-instruct-chat --stages analyze --variant v2   # likewise the other two
+python -m experiments.exp2_chat              # results/exp2/chat.json: chat versus plain, question by question
+python -m experiments.exp2_chat --verify     # recomputes from the committed per-question files and compares
+```
+
 When each app has stopped (`modal app list`), run its analyses on CPU. Each writes into
 `results/exp2/<model>/`:
 
@@ -149,6 +159,7 @@ Then run the CPU rescoring commands above.
 - **From now on:** the image pins numpy 2.5.3, scipy 1.18.1, scikit-learn 1.9.1, accelerate 1.16.0
   and safetensors 0.8.0.
 - **Recorded per analysis:** new analyses record package versions in
-  `config.analysis_versions`, and the launching commit in `config.launch_git`.
+  `config.analysis_versions`, and the launching commit in `config.launch_git` (its `dirty` flag
+  covers `experiments/` and `mirror/` only, for analyses after addendum 9).
 - **Local CPU runs here:** Python 3.13.
 - **Pinned elsewhere:** model and MMLU revisions are in `experiments/exp2.py`.
