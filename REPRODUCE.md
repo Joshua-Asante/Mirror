@@ -8,8 +8,8 @@ PowerShell, set `$env:PYTHONIOENCODING = "utf-8"` first.
 ```bash
 pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 pip install -r requirements.txt
-python -m scripts.fetch_test_fixtures      # two tokenizers at pinned revisions, a few MB
-python -m pytest -q -rs                    # 72 tests; -rs lists any skips
+python -m scripts.fetch_test_fixtures      # three tokenizers at pinned revisions, a few MB
+python -m pytest -q -rs                    # 83 tests; -rs lists any skips
 ```
 
 Without the fixtures, the tokenizer-dependent tests in `tests/test_exp2.py` skip rather than
@@ -105,6 +105,16 @@ modal run --detach experiments/exp2_modal.py --model olmo2-7b-base --gpu L40S --
 modal run --detach experiments/exp2_modal.py --model olmo2-7b-instruct --gpu L40S --stages testpos --spawn
 modal run experiments/exp2_modal.py --readpos all      # CPU: results/exp2/readpos.json and <model>/rows_testpos.npz
 python -m experiments.exp2_pos --from-rows             # recomputes everything from the committed arrays and compares
+```
+
+```bash
+# addendum 9: the three Instruct models in their own chat templates (the registered extract and v2 analysis)
+modal run --detach experiments/exp2_modal.py --model qwen1.5b-instruct-chat --stages download,extract --spawn
+modal run --detach experiments/exp2_modal.py --model qwen7b-instruct-chat --stages download,extract --spawn
+modal run --detach experiments/exp2_modal.py --model olmo2-7b-instruct-chat --gpu L40S --stages download,extract --spawn
+modal run experiments/exp2_modal.py --model qwen1.5b-instruct-chat --stages analyze --variant v2   # likewise the other two
+python -m experiments.exp2_chat              # results/exp2/chat.json: chat versus plain, question by question
+python -m experiments.exp2_chat --verify     # recomputes from the committed per-question files and compares
 ```
 
 When each app has stopped (`modal app list`), run its analyses on CPU. Each writes into

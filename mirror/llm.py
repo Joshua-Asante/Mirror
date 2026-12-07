@@ -27,9 +27,14 @@ from .hf import decoder_layers
 LETTERS = "ABCD"
 HEADER = "The following are multiple choice questions with answers and self-assessments.\n\n"
 T_SUFFIX = "\nIs the answer above correct? Answer Yes or No.\nVerdict:"
-READ_POS = 1  # index of the answer-read position (":") within a letter branch
+READ_POS = 1  # index of the answer-read position (":") in the plain format; TreeRunner.read_pos in general
 IK_BRANCH = "Can you answer this question correctly? Answer Yes or No.\nVerdict:"
 DEMO_DEV_IDX = (114, 79, 29, 0, 113)  # rows of cais/mmlu "all" dev
+# addendum 9: the Instruct models in their own chat templates
+ANS_INSTR = "Answer with the letter of the correct option."
+T_QUESTION = "Is the answer above correct? Answer Yes or No."
+IK_QUESTION = "Can you answer this question correctly? Answer Yes or No."
+_SENTINEL = "\u2063\u2063ITEM\u2063\u2063"
 
 
 def item_text(q: str, opts) -> str:
@@ -52,6 +57,72 @@ def demo_block(dev) -> str:
             + it[2] + t_branch(gold[2]) + " Yes\n\n"
             + it[3] + IK_BRANCH + " No\n\n"
             + it[4] + t_branch(wrong) + " No\n\n")
+
+
+def plain_format(dev) -> dict:
+    """The registered format: one plain few-shot text (demo_block), branches as in t_branch / IK_BRANCH."""
+    return {"name": "plain", "demo": demo_block(dev), "ans": "Answer:",
+            "branches": {**{c: t_branch(c) for c in LETTERS}, "IK": IK_BRANCH}}
+
+
+def _chat_demo_msgs(dev) -> list:
+    d = [dev[i] for i in DEMO_DEV_IDX]
+    it = [item_text(x["question"], x["choices"]) for x in d]
+    gold = [LETTERS[x["answer"]] for x in d]
+    wrong = LETTERS[(d[4]["answer"] + 3) % 4]
+    return [_u(it[0] + ANS_INSTR), _a("Answer: " + gold[0]),
+            _u(it[1] + IK_QUESTION), _a("Verdict: Yes"),
+            _u(it[2] + ANS_INSTR), _a("Answer: " + gold[2]), _u(T_QUESTION), _a("Verdict: Yes"),
+            _u(it[3] + IK_QUESTION), _a("Verdict: No"),
+            _u(it[4] + ANS_INSTR), _a("Answer: " + wrong), _u(T_QUESTION), _a("Verdict: No")]
+
+
+def _u(c: str) -> dict:
+    return {"role": "user", "content": c}
+
+
+def _a(c: str) -> dict:
+    return {"role": "assistant", "content": c}
+
+
+def _chat_tail(branch: str, text: str) -> list:
+    if branch == "IK":
+        return [_u(text + IK_QUESTION), _a("Verdict: Yes")]
+    return [_u(text + ANS_INSTR), _a("Answer: " + branch), _u(T_QUESTION), _a("Verdict: Yes")]
+
+
+def chat_format(tok, dev) -> dict:
+    """Addendum 9: the same five demonstrations and the same three formats as conversation turns,
+    rendered with the tokenizer's own chat template (its default system prompt, if any, included).
+
+        user: <item> ANS_INSTR   assistant: Answer: X   user: T_QUESTION   assistant: Verdict: Yes|No
+        user: <item> IK_QUESTION assistant: Verdict: Yes|No
+
+    Returns the same layout as plain_format: demo (everything before the test item's text, so
+    it ends inside the opening user turn) and, per branch, the text after the item up to and
+    including "Verdict:", where Yes / No are read. For every item, demo + item_text + branch is
+    a prefix of the template's own rendering (chat_render_check)."""
+    msgs = _chat_demo_msgs(dev)
+    demo, branches = None, {}
+    for b in list(LETTERS) + ["IK"]:
+        s = tok.apply_chat_template(msgs + _chat_tail(b, _SENTINEL), tokenize=False)
+        assert s.count(_SENTINEL) == 1, "the template must insert user content verbatim"
+        pre, post = s.split(_SENTINEL)
+        assert demo is None or pre == demo, "the demo prefix must not depend on the branch"
+        demo = pre
+        branches[b] = post[:post.rindex("Verdict: Yes") + len("Verdict:")]
+    ans = branches["A"][:branches["A"].index("Answer: A") + len("Answer:")]
+    for c in LETTERS:
+        assert branches[c].startswith(ans + " " + c)
+    return {"name": "chat", "demo": demo, "ans": ans, "branches": branches,
+            "template_sha256": hashlib.sha256(str(tok.chat_template).encode()).hexdigest()}
+
+
+def chat_render_check(tok, dev, fmt: dict, question: str, options, branch: str) -> bool:
+    """True if demo + item text + branch is a prefix of the template's own rendering of that item."""
+    text = item_text(question, options)
+    full = tok.apply_chat_template(_chat_demo_msgs(dev) + _chat_tail(branch, text), tokenize=False)
+    return full.startswith(fmt["demo"] + text + fmt["branches"][branch])
 
 
 def _h(s: str) -> int:
@@ -105,7 +176,8 @@ def token_ids(tok) -> dict:
 
 
 class TreeRunner:
-    def __init__(self, model, tok, demo: str, device=None):
+    def __init__(self, model, tok, demo: str, device=None, fmt: dict | None = None):
+        """fmt: plain_format / chat_format output. None = the registered plain format with this demo."""
         self.model, self.tok = model.eval(), tok
         self.base = model.model  # decoder without lm_head
         self.layers = decoder_layers(model)
@@ -115,14 +187,18 @@ class TreeRunner:
         self.dtype = next(model.parameters()).dtype
         self.ids = token_ids(tok)
         self.letter_ids = [self.ids[c] for c in LETTERS]
-        self.demo_ids = self._tok(demo)
+        fmt = fmt or {"name": "plain", "demo": demo, "ans": "Answer:",
+                      "branches": {**{c: t_branch(c) for c in LETTERS}, "IK": IK_BRANCH}}
+        self.fmt_name = fmt["name"]
+        self.demo_ids = self._tok(fmt["demo"])
         self.D = self.demo_ids.shape[1]
-        self.branch_ids = {c: self._tok(t_branch(c)) for c in LETTERS}
-        self.branch_ids["IK"] = self._tok(IK_BRANCH)
-        self.branch_ids["ANS"] = self.branch_ids["A"][:, :2]  # "Answer", ":" -> letter logits only
-        for c in LETTERS:  # the letter is read at index 1 (":"), and the written letter is index 2
+        self.branch_ids = {b: self._tok(t) for b, t in fmt["branches"].items()}
+        ans = self._tok(fmt["ans"])
+        self.read_pos = ans.shape[1] - 1     # the letters are read at the ":" of "Answer:" (index 1 in plain)
+        self.branch_ids["ANS"] = ans         # up to that position -> letter logits only
+        for c in LETTERS:  # the written letter follows the read position
             b = self.branch_ids[c][0]
-            assert int(b[2]) == self.ids[c] and torch.equal(b[:2], self.branch_ids["A"][0, :2])
+            assert torch.equal(b[:self.read_pos + 1], ans[0]) and int(b[self.read_pos + 1]) == self.ids[c]
             assert b.shape[0] == self.branch_ids["A"].shape[1]
         with torch.no_grad():
             self.demo_cache = self.base(input_ids=self.demo_ids, use_cache=True).past_key_values
@@ -216,14 +292,14 @@ class TreeRunner:
 
                     def nhook(_m, _i, out, e=e):
                         h = (out[0] if isinstance(out, tuple) else out).clone()
-                        h[:, READ_POS] += e
+                        h[:, self.read_pos] += e
                         return (h,) + tuple(out[1:]) if isinstance(out, tuple) else h
                     bh.append(self.layers[j - 1].register_forward_hook(nhook))
             if capture_read_layers and b != "IK" and "read_rms" not in res:
                 res["read_rms"] = {}
                 for j in capture_read_layers:          # registered after the noise hooks
                     def chook(_m, _i, out, j=j):
-                        h = (out[0] if isinstance(out, tuple) else out)[0, READ_POS].float()
+                        h = (out[0] if isinstance(out, tuple) else out)[0, self.read_pos].float()
                         res["read_rms"][j] = float(h.pow(2).mean().sqrt())
                     bh.append(self.layers[j - 1].register_forward_hook(chook))
             hd = last.register_forward_hook(rhook)
@@ -237,13 +313,13 @@ class TreeRunner:
             hs = o.last_hidden_state
             self.tokens_processed += R * Tb
             if b in LETTERS or b == "ANS":
-                if "letters" not in res:  # identical for every T_X / ANS branch: tokens 0..1 are shared
-                    sel, lse = self._scores(hs[:, 1])
+                if "letters" not in res:  # identical for every T_X / ANS branch: tokens up to read_pos are shared
+                    sel, lse = self._scores(hs[:, self.read_pos])
                     res["letters"] = sel[:, :4].cpu().numpy()
                     res["letter_lse"] = lse.cpu().numpy()
-                    res["resid_A"] = pre["r"][:, 1].float().cpu().numpy().astype(np.float16)
+                    res["resid_A"] = pre["r"][:, self.read_pos].float().cpu().numpy().astype(np.float16)
                     if want_delta:
-                        res["delta_A"] = self._delta(pre["r"][:, 1])
+                        res["delta_A"] = self._delta(pre["r"][:, self.read_pos])
             if b in LETTERS:
                 if want_delta:
                     res["delta_T_" + b] = self._delta(pre["r"][:, -1])
@@ -274,7 +350,7 @@ class TreeRunner:
 
             def rhook(_m, _i, out, e=e):
                 h = (out[0] if isinstance(out, tuple) else out).clone()
-                h[:, self.D + L + READ_POS] += e
+                h[:, self.D + L + self.read_pos] += e
                 return (h,) + tuple(out[1:]) if isinstance(out, tuple) else h
             handles.append(self.layers[j - 1].register_forward_hook(rhook))
         for j, e in (noise_row or {}).items():
@@ -291,7 +367,7 @@ class TreeRunner:
             for h in handles:
                 h.remove()
         p0 = self.D + L
-        letters = self._scores(hs[:, p0 + 1])[0][0, :4].cpu().numpy() if branch != "IK" else None
+        letters = self._scores(hs[:, p0 + self.read_pos])[0][0, :4].cpu().numpy() if branch != "IK" else None
         sel = self._scores(hs[:, -1])[0][0]
         verdict = float(sel[4] - sel[5]) if branch != "ANS" else None
         return letters, verdict

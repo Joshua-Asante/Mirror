@@ -740,7 +740,8 @@ estimate; no fp32 check was run for OLMo-7B-Base.
   - noise at the answer-read position only, with the question clean (reading versus
     recomputing): [addendum 8](../../PREREG_exp2_addendum8.md), done: INCONCLUSIVE, no model
     READS;
-  - the Instruct models in their chat templates.
+  - the Instruct models in their chat templates: pre-registered as
+    [addendum 9](../../PREREG_exp2_addendum9.md), not yet run.
 - Addendum 7 replaces a better-powered version of addendum 6: it uses every draw near the
   flip instead of the 0.7–7% of pairs that matching keeps.
 - Natural errors: correct versus wrong sampled answers to the same question.

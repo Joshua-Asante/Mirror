@@ -1,4 +1,4 @@
-"""Download the two tokenizers the exp2 tests use, at pinned revisions (a few MB, no weights).
+"""Download the three tokenizers the exp2 tests use, at pinned revisions (a few MB, no weights).
 
     python -m scripts.fetch_test_fixtures
 
@@ -9,6 +9,7 @@ from huggingface_hub import snapshot_download
 FIXTURES = [
     ("Qwen/Qwen2.5-0.5B-Instruct", "7ae557604adf67be50417f59c2c2f167def9a775"),
     ("allenai/OLMo-2-1124-7B", "7df9a82518afdecae4e8c026b27adccc8c1f0032"),
+    ("allenai/OLMo-2-1124-7B-Instruct", "470b1fba1ae01581f270116362ee4aa1b97f4c84"),   # its chat template (addendum 9)
 ]
 
 if __name__ == "__main__":
