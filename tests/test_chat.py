@@ -122,70 +122,178 @@ def test_run_keys():
 REPS = ("IK", "V_fix", "V_cons", "V_text", "softmax")
 
 
-def _write(root, model, shift, seed, n=500, checks=None, gates=None, verdict="SIGNAL"):
+def _write(root, model, shift, seed, n=500, checks=None, gates=None, verdict="SIGNAL", equivalence=None, ties=None, cfg=None):
+    """Synthetic per-question counts and metrics for a run key (plain, or chat with the suffix),
+    with the run metadata the comparison checks."""
+    from experiments.exp2 import MODELS, base_key, is_chat
     rng = np.random.default_rng(seed)
     os.makedirs(os.path.join(root, model), exist_ok=True)
     ids = np.array([f"q{i}" for i in range(n)])
     Z = {"ids": ids}
     base = np.random.default_rng(0)
+    reports = {}
     for r in REPS:
         p = base.integers(5, 40, n)
         mu = {"IK": 0.51, "V_fix": 0.58}.get(r, 0.6) + shift.get(r, 0.0)
         Z[f"{r}|cc|wins"] = np.clip(rng.binomial(p, mu), 0, p).astype(np.float32)
         Z[f"{r}|cc|pairs"] = p.astype(np.int32)
+        reports[r] = {"class": "X", "mda_cc": {"verdict": verdict, "mda": float(Z[f"{r}|cc|wins"].sum() / p.sum()),
+                                               "pairs": int(p.sum())},
+                      "mda_cc_delta": None, "mda_dm": None, "tie_rate_cc": (ties or {}).get(r, 0.0)}
+    reports["probe_clean@R"] = {"class": "BLIND"}
     perm = rng.permutation(n)                                        # order must not matter
     np.savez_compressed(os.path.join(root, model, "per_input_v2.npz"), **{k: v[perm] for k, v in Z.items()})
-    m = {"clean": {"acc": 0.6, "T_mass": 0.9, "IK_mass": 0.9}, "calib": {"scales": {}, "break_table": {}, "flags": [], "cal_clean_acc": 0.6},
+    chat = is_chat(model)
+    config = {"model": model, "revision": MODELS[base_key(model)][1], "smoke": False,
+              "equivalence": equivalence or {"argmax_agreement": 1.0, "max_abs_diff_letters": 0.3, "max_abs_diff_verdict": 0.2}}
+    if chat:
+        config.update({"format": "chat", "chat_template_sha256": "abc", "read_pos": 15, "chat_token_agreement": 1.0})
+    config.update(cfg or {})
+    m = {"variant": "v2", "clean": {"acc": 0.6, "T_mass": 0.9, "IK_mass": 0.9, "letter_mass": 0.95},
+         "calib": {"scales": {}, "break_table": {}, "flags": [], "cal_clean_acc": 0.6},
          "checks": checks or {"blind_bit_identical": True, "oracle_mda_cc": 1.0, "synthetic_strong_verdict": "SIGNAL"},
          "gates": gates or {"G1_acc_in_range": True, "G1_letter_mass": True, "G2_IK": True, "G2_V": True},
-         "reports": {r: {"class": "X", "mda_cc": {"verdict": verdict}, "mda_cc_delta": None, "mda_dm": None} for r in REPS}}
+         "reports": reports, "config": config}
     json.dump(m, open(os.path.join(root, model, "metrics_v2.json"), "w"))
 
 
 def test_comparison_rule_and_verify(tmp_path):
     from experiments import exp2_chat as X
     root = str(tmp_path)
-    models = ("a", "b", "c")
+    models = X.MODELS
+    a, b, c = models
     for i, m in enumerate(models):
         _write(root, m, {}, 10 + i)
-        _write(root, m + "-chat", {"V_fix": 0.10} if m != "c" else {}, 20 + i)
+        _write(root, m + "-chat", {"V_fix": 0.10} if m != c else {}, 20 + i)
     out = json.loads(json.dumps(X.assemble(root, models, n_boot=300), default=float))
     assert out["overall"]["IK"]["outcome"] == X.ROBUST
-    assert out["models"]["a"]["reports"]["V_fix"]["outcome"] == X.HIGHER
+    assert out["models"][a]["reports"]["V_fix"]["outcome"] == X.HIGHER
     assert out["overall"]["V_fix"]["outcome"] == X.CHAT_HIGHER
     json.dump(out, open(os.path.join(root, "chat.json"), "w"))
     assert X.verify(root, models, n_boot=300) == []
-    out["models"]["b"]["reports"]["IK"]["delta"] += 0.01
-    json.dump(out, open(os.path.join(root, "chat.json"), "w"))
-    assert X.verify(root, models, n_boot=300)
+    for edit in (lambda d: d["models"][b]["reports"]["IK"].update(delta=d["models"][b]["reports"]["IK"]["delta"] + 0.01),
+                 lambda d: d.update(margin=0.5), lambda d: d.update(rule="unregistered.md"),
+                 lambda d: d.update(extra=1), lambda d: d.pop("tie_max")):
+        e = json.loads(json.dumps(out))
+        edit(e)
+        json.dump(e, open(os.path.join(root, "chat.json"), "w"))
+        assert X.verify(root, models, n_boot=300)
+    e = dict(out, launch_git_sha="0" * 40)                              # assembly metadata is not compared
+    json.dump(e, open(os.path.join(root, "chat.json"), "w"))
+    assert X.verify(root, models, n_boot=300) == []
     # a failed check makes the model INVALID; a failed gate makes the report NOT TESTABLE
-    _write(root, "a-chat", {}, 30, checks={"blind_bit_identical": False, "oracle_mda_cc": 1.0, "synthetic_strong_verdict": "SIGNAL"})
-    _write(root, "b-chat", {}, 31, gates={"G1_acc_in_range": True, "G1_letter_mass": True, "G2_IK": False, "G2_V": True})
+    _write(root, a + "-chat", {}, 30, checks={"blind_bit_identical": False, "oracle_mda_cc": 1.0, "synthetic_strong_verdict": "SIGNAL"})
+    _write(root, b + "-chat", {}, 31, gates={"G1_acc_in_range": True, "G1_letter_mass": True, "G2_IK": False, "G2_V": True})
     out = X.assemble(root, models, n_boot=300)
-    assert out["models"]["a"]["reports"]["IK"]["outcome"] == X.INVALID
-    assert out["models"]["b"]["reports"]["IK"]["outcome"] == X.NT
+    assert out["models"][a]["reports"]["IK"]["outcome"] == X.INVALID
+    assert out["models"][b]["reports"]["IK"]["outcome"] == X.NT
     assert out["overall"]["IK"]["outcome"] == X.INCONCLUSIVE          # only one model left to count
 
 
 def test_verdict_crossing_and_plain_gate(tmp_path):
     from experiments import exp2_chat as X
-    root, models = str(tmp_path), ("a", "b", "c")
+    root, models = str(tmp_path), X.MODELS
+    a, b, _ = models
     for i, m in enumerate(models):
         _write(root, m, {}, 10 + i, verdict="INDETERMINATE")
         _write(root, m + "-chat", {}, 20 + i, verdict="INDETERMINATE")
-    assert X.assemble(root, models, n_boot=300)["overall"]["IK"]["outcome"] == X.ROBUST
+    o = X.assemble(root, models, n_boot=300)["overall"]["IK"]
+    assert o["outcome"] == X.ROBUST and sorted(o["same"]) == sorted(models)
     # a SAME difference whose registered verdict crosses SIGNAL keeps the overall from FORMAT-ROBUST
-    _write(root, "a-chat", {}, 20, verdict="SIGNAL")
+    _write(root, a + "-chat", {}, 20, verdict="SIGNAL")
     out = X.assemble(root, models, n_boot=300)
-    assert out["models"]["a"]["reports"]["IK"]["outcome"] == X.SAME
-    assert out["models"]["a"]["reports"]["IK"]["verdict_crossing"]
-    assert out["overall"]["IK"]["outcome"] == X.INCONCLUSIVE and out["overall"]["IK"]["verdict_crossings"] == ["a"]
+    assert out["models"][a]["reports"]["IK"]["outcome"] == X.SAME
+    assert out["models"][a]["reports"]["IK"]["verdict_crossing"]
+    assert out["overall"]["IK"]["outcome"] == X.INCONCLUSIVE and out["overall"]["IK"]["verdict_crossings"] == [a]
     # a gate that fails in the plain run makes the report NOT TESTABLE even if it passes in chat
-    _write(root, "a-chat", {}, 20, verdict="INDETERMINATE")
-    _write(root, "b", {}, 11, verdict="INDETERMINATE",
+    _write(root, a + "-chat", {}, 20, verdict="INDETERMINATE")
+    _write(root, b, {}, 11, verdict="INDETERMINATE",
            gates={"G1_acc_in_range": True, "G1_letter_mass": True, "G2_IK": False, "G2_V": True})
     out = X.assemble(root, models, n_boot=300)
-    assert out["models"]["b"]["reports"]["IK"]["outcome"] == X.NT and out["models"]["b"]["reports"]["V_fix"]["testable"]
+    assert out["models"][b]["reports"]["IK"]["outcome"] == X.NT and out["models"][b]["reports"]["V_fix"]["testable"]
+
+
+def test_cached_path_and_ties_dispositions(tmp_path):
+    """Revision 2: a chat run failing check 2 is INVALID; a report tied in more than 5% of its
+    comparisons in either format is NOT TESTABLE (registered check 4)."""
+    from experiments import exp2_chat as X
+    root, models = str(tmp_path), X.MODELS
+    a, b, c = models
+    for i, m in enumerate(models):
+        _write(root, m, {}, 10 + i)
+        _write(root, m + "-chat", {}, 20 + i)
+    _write(root, a + "-chat", {}, 20, equivalence={"argmax_agreement": 15 / 16, "max_abs_diff_letters": 0.1, "max_abs_diff_verdict": 0.1})
+    _write(root, b + "-chat", {}, 21, ties={"V_fix": 0.2})
+    _write(root, c, {}, 12, ties={"IK": 0.06})
+    out = X.assemble(root, models, n_boot=300)
+    assert out["models"][a]["reports"]["IK"]["outcome"] == X.INVALID
+    assert any("check 2" in r for r in out["models"][a]["invalid_reasons"])
+    assert out["models"][b]["reports"]["V_fix"]["outcome"] == X.NT and out["models"][b]["reports"]["V_fix"]["unmeasurable"]
+    assert out["models"][b]["reports"]["IK"]["outcome"] == X.SAME
+    assert out["models"][c]["reports"]["IK"]["outcome"] == X.NT
+    assert out["models"][c]["diagnostics"]["plain"]["letter_mass"] == 0.95
+    assert out["models"][c]["classes"]["probe_clean@R"] == {"plain": "BLIND", "chat": "BLIND"}
+    # letters beyond 0.5 also fail check 2
+    assert not X.equivalence_passes({"argmax_agreement": 1.0, "max_abs_diff_letters": 0.53, "max_abs_diff_verdict": 0.1})
+
+
+def test_provenance_and_alignment_are_enforced(tmp_path):
+    """The result refuses files that are not from the registered runs (e.g. a plain run copied
+    into the chat directory), a per-question file that does not reproduce its metrics, and a
+    duplicated question."""
+    import shutil
+    from experiments import exp2_chat as X
+    root, models = str(tmp_path), X.MODELS
+    for i, m in enumerate(models):
+        _write(root, m, {}, 10 + i)
+        _write(root, m + "-chat", {}, 20 + i)
+    X.assemble(root, models, n_boot=50)
+    m0 = models[0]
+    for bad in (lambda: shutil.copytree(os.path.join(root, m0), os.path.join(root, m0 + "-chat"), dirs_exist_ok=True),
+                lambda: _write(root, m0 + "-chat", {}, 20, cfg={"smoke": True}),
+                lambda: _write(root, m0 + "-chat", {}, 20, cfg={"revision": "main"}),
+                lambda: _write(root, m0 + "-chat", {}, 20, cfg={"chat_template_sha256": None}),
+                lambda: _write(root, m0 + "-chat", {}, 20, cfg={"model": models[1] + "-chat"})):
+        _write(root, m0 + "-chat", {}, 20)
+        bad()
+        with pytest.raises(ValueError):
+            X.assemble(root, models, n_boot=50)
+    # the right metrics with another run's per-question file
+    _write(root, m0 + "-chat", {}, 20)
+    _write(str(tmp_path / "elsewhere"), m0 + "-chat", {}, 99)
+    shutil.copy(os.path.join(str(tmp_path / "elsewhere"), m0 + "-chat", "per_input_v2.npz"), os.path.join(root, m0 + "-chat", "per_input_v2.npz"))
+    with pytest.raises(ValueError, match="reproduce"):
+        X.assemble(root, models, n_boot=50)
+    # a duplicated question in one format
+    P = {k: v for k, v in np.load(os.path.join(root, m0, "per_input_v2.npz")).items()}
+    C = {k: v.copy() for k, v in P.items()}
+    C["ids"][-1] = C["ids"][0]
+    with pytest.raises(ValueError, match="more than one row"):
+        X.paired_delta(P, C, "IK", n_boot=10)
+
+
+def test_common_weight_comparison_is_reported():
+    """Codex's fixture: per-question MDA fixed (half at .50, half at .75) and only the pair counts
+    swapped between formats. The registered statistic moves (a protocol difference); the
+    common-weight comparison does not."""
+    from experiments import exp2_chat as X
+    n = 600
+    ids = np.array([f"q{i}" for i in range(n)])
+    hi = np.arange(n) < n // 2
+    p0 = np.where(hi, 16, 64); p1 = np.where(hi, 64, 16)
+    mda = np.where(hi, 0.75, 0.5)
+    P = {"ids": ids, "IK|cc|wins": mda * p0, "IK|cc|pairs": p0}
+    C = {"ids": ids, "IK|cc|wins": mda * p1, "IK|cc|pairs": p1}
+    d = X.paired_delta(P, C, "IK", n_boot=200)
+    assert d["delta"] > 0.1 and X.classify(d) == X.HIGHER
+    cw = d["common_weight"]
+    assert abs(cw["delta"]) < 1e-12 and cw["n_informative_both"] == n
+
+
+def test_chat_suffix_matches_the_runner():
+    from experiments.exp2 import CHAT_SUFFIX
+    from experiments.exp2_chat import CHAT_SUFFIX as S
+    assert S == CHAT_SUFFIX
 
 
 def test_piecewise_tokens_equal_the_whole_rendering(chat):
@@ -195,3 +303,21 @@ def test_piecewise_tokens_equal_the_whole_rendering(chat):
     for it in its:
         for b in BR:
             assert llm.chat_token_check(tok, fmt, it.question, it.options, b), (it.id, b)
+
+
+def test_same_pass_disruption_only_for_chat_extractions(tmp_path):
+    """A plain directory without its replay must not silently use test-pass disruption, even
+    with chat-style test chunks left in it."""
+    from experiments.exp2 import disruption_source
+    T = {"ids": np.array(["a"]), "delta_A": np.zeros((1, 2))}
+    with pytest.raises(AssertionError, match="chat format"):
+        disruption_source(str(tmp_path), T)                       # no extract_info at all
+    json.dump({"format": "plain"}, open(tmp_path / "extract_info.json", "w"))
+    with pytest.raises(AssertionError, match="chat format"):
+        disruption_source(str(tmp_path), T)
+    json.dump({"model": "qwen7b-instruct"}, open(tmp_path / "extract_info.json", "w"))   # historical: no field
+    with pytest.raises(AssertionError, match="chat format"):
+        disruption_source(str(tmp_path), T)
+    json.dump({"format": "chat"}, open(tmp_path / "extract_info.json", "w"))
+    TD, from_test = disruption_source(str(tmp_path), T)
+    assert from_test and TD is T

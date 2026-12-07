@@ -412,6 +412,21 @@ def _subset(Z: dict, keep: np.ndarray) -> dict:
     return {k: v[keep] for k, v in Z.items()}
 
 
+def disruption_source(out: str, T: dict) -> tuple[dict, bool]:
+    """Where v2 takes disruption at each report's own read position from: the tdelta replay, or,
+    for chat-format extractions only (addendum 9), the test pass itself. Returns (arrays, from_test)."""
+    if os.path.isdir(os.path.join(out, "tdelta")):
+        TD = load_stage(os.path.join(out, "tdelta"))
+        assert (TD["ids"] == T["ids"]).all(), "tdelta must replay the test items in the same order"
+        return TD, False
+    ip = os.path.join(out, "extract_info.json")
+    fmt = json.load(open(ip, encoding="utf-8")).get("format") if os.path.exists(ip) else None
+    assert fmt == "chat", ("v2 needs the tdelta replay; disruption from the test pass is accepted only for an "
+                           f"extraction recorded as chat format (addendum 9), and this one is {fmt!r}")
+    assert "delta_A" in T, "v2 needs the tdelta replay or disruption recorded in the test stage"
+    return T, True
+
+
 def analyze(out: str, P: dict, log=print, variant: str = "registered", excluded: set | None = None) -> dict:
     """variant: "registered" = as pre-registered; "excl" = position-dependent items removed from
     fit and test; "v2" = "excl" plus disruption measured at each report's own read position
@@ -428,12 +443,7 @@ def analyze(out: str, P: dict, log=print, variant: str = "registered", excluded:
     n_excluded = {}
     TD, td_from_test = None, False
     if variant == "v2":
-        if os.path.isdir(os.path.join(out, "tdelta")):
-            TD = load_stage(os.path.join(out, "tdelta"))
-            assert (TD["ids"] == T["ids"]).all(), "tdelta must replay the test items in the same order"
-        else:   # addendum 9 (chat runs): disruption recorded in the test pass itself
-            assert "delta_A" in T, "v2 needs the tdelta replay or disruption recorded in the test stage"
-            TD, td_from_test = T, True
+        TD, td_from_test = disruption_source(out, T)
     if variant != "registered":
         excluded = position_dependent_ids() if excluded is None else excluded
         for name in ("T", "Fc", "Fn"):
@@ -528,10 +538,15 @@ def analyze(out: str, P: dict, log=print, variant: str = "registered", excluded:
                      "V_fix": dT[idx[:, None], np.arange(R)[None, :], c[:, None]],
                      "V_cons": np.take_along_axis(dT, a[..., None], -1)[..., 0]}
         Tx2 = np.stack([TD["T_" + L] for L in "ABCD"], -1)
-        tdelta_check = {"source": "test stage (recorded in the same pass)" if td_from_test else "tdelta replay",
-                        "T_max_abs_diff_vs_test": float(np.abs(Tx2 - Tx).max()),
-                        "letters_max_abs_diff_vs_test": float(np.abs(TD["letters"] - T["letters"]).max()),
-                        "T_bit_identical": bool(np.array_equal(Tx2, Tx))}
+        if td_from_test:    # the same arrays: a replay comparison would compare them with themselves
+            tdelta_check = {"source": "test stage (recorded in the same pass)", "T_max_abs_diff_vs_test": None,
+                            "letters_max_abs_diff_vs_test": None, "T_bit_identical": None,
+                            "replay_comparison": "not applicable: no separate replay"}
+        else:
+            tdelta_check = {"source": "tdelta replay",
+                            "T_max_abs_diff_vs_test": float(np.abs(Tx2 - Tx).max()),
+                            "letters_max_abs_diff_vs_test": float(np.abs(TD["letters"] - T["letters"]).max()),
+                            "T_bit_identical": bool(np.array_equal(Tx2, Tx))}
 
     # ---- cells ------------------------------------------------------------------------------
     cells = [(ji, si, slice(1 + (ji * 2 + si) * K, 1 + (ji * 2 + si + 1) * K)) for ji in range(len(layers)) for si in range(2)]
