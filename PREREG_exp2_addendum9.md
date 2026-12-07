@@ -161,6 +161,13 @@ SAME alone does not mean the registered result is unchanged. Crossings are named
   turns are choices, and other renderings could differ.
 - The noise scales are recalibrated in the chat format to the same break-rate targets. So the
   comparison holds the break rate fixed, not the absolute noise.
+- **OLMo's `IK` sits on the bar.** OLMo-7B-Instruct's plain `IK` is 0.532, against a SIGNAL bar
+  of 0.53. With Qwen-1.5B's `IK` not testable, the `IK` outcome rests on the two 7B models.
+  - A fall of 0.003 in OLMo's chat `IK` would be a verdict crossing and make the overall `IK`
+    outcome INCONCLUSIVE.
+  - That shift is far smaller than the paired 90% half-width of 0.02–0.03.
+  - So an INCONCLUSIVE that comes only from an OLMo crossing says little about format. It will be
+    read with the size of the difference and its interval, which are reported.
 
 ## Expectation, registered beforehand
 
@@ -204,7 +211,7 @@ python -m experiments.exp2_chat --verify     # recomputes from the committed per
 ## Revision, 2026-12-07, before any data
 
 The first version of this file is commit 2c8240b. The local session reviewed it before any run,
-and three changes were made in response:
+and four changes were made in response:
 1. **Verdict crossing.** FORMAT-ROBUST now also requires that no counted model's registered
    MDA_CC verdict crosses SIGNAL between the formats, and crossings are named. The meaning of
    FORMAT-ROBUST was narrowed to match.
@@ -215,5 +222,7 @@ and three changes were made in response:
      value reported beside it.
 3. **Tokenization.** A token-level check was added: a test, a recorded share per run, and the
    pre-run measurement (100%).
+4. **Boundary limit.** A limit on OLMo's boundary `IK` was added under "Limits stated in
+   advance". The rule is unchanged.
 
 The margin, the thresholds and the expectations did not change.
