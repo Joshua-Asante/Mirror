@@ -402,7 +402,9 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
                 d = json.loads(data.decode("utf-8"))
                 try:
                     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
-                    dirty = bool(subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip())
+                    # the code only: untracked notes or result files elsewhere do not make the analysis code dirty
+                    dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "experiments", "mirror"],
+                                                capture_output=True, text=True).stdout.strip())
                 except Exception:
                     sha, dirty = None, None
                 d.setdefault("config", {})["launch_git"] = {"sha": sha, "dirty": dirty}

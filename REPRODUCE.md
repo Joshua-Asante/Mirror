@@ -153,6 +153,7 @@ Then run the CPU rescoring commands above.
 - **From now on:** the image pins numpy 2.5.3, scipy 1.18.1, scikit-learn 1.9.1, accelerate 1.16.0
   and safetensors 0.8.0.
 - **Recorded per analysis:** new analyses record package versions in
-  `config.analysis_versions`, and the launching commit in `config.launch_git`.
+  `config.analysis_versions`, and the launching commit in `config.launch_git` (its `dirty` flag
+  covers `experiments/` and `mirror/` only, from addendum 9 on).
 - **Local CPU runs here:** Python 3.13.
 - **Pinned elsewhere:** model and MMLU revisions are in `experiments/exp2.py`.

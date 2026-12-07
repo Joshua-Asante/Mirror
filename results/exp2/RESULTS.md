@@ -28,6 +28,12 @@ reviewed by anyone outside the project except the code review of PR #4.
   was computed, or recompute it from the question? Noise only at the answer-read position, the
   question clean. Outcome: INCONCLUSIVE. No model READS; two are NOT READ and three are
   INDETERMINATE, with `V_fix` within about 0.02 of chance in every model.
+- [Addendum 9](../../PREREG_exp2_addendum9.md): the three Instruct models in their own chat
+  templates, compared with the plain format question by question. `IK` (primary): INCONCLUSIVE.
+  Only one model could be counted; in chat `IK` is 0.522–0.527 in all three, within 0.01 of
+  plain. `V_fix`: FORMAT-ROBUST by the registered vote over two models. The third, Qwen-7B
+  Instruct, was excluded on the cached-path check; uncounted, its `V_fix` was 0.044 higher in
+  chat.
 
 **Models.** Qwen2.5-1.5B and Qwen2.5-7B (Base and Instruct) are the registered models.
 OLMo-2-1124-7B (Base and Instruct) is a pre-registered follow-up.
@@ -684,6 +690,134 @@ Break rate is the share of clean-correct draws whose answer breaks, over the six
   12–22 minutes each; OLMo on L40S, about 9 minutes each), plus a GPU smoke run and CPU
   analysis and test runs.
 
+## Does the chat template change the self-reports? (addendum 9)
+
+Pre-registered in [addendum 9](../../PREREG_exp2_addendum9.md) and revised twice. The first
+revision came before any data. The second answered an independent review that arrived after
+the GPU runs had started but before any of their outputs were seen; its revision section
+gives the timing.
+
+**The question.** Every registered run used one plain few-shot text format. This test re-runs
+the whole registered design for the three Instruct models in each model's own chat template:
+- **Same content:** the same items, demonstrations and report wordings, as chat turns.
+- **What differs:**
+  - an added answer instruction;
+  - the plain task header dropped;
+  - the noise scales recalibrated in that format to the same targets.
+- **The comparison:** each report's MDA_CC against the committed plain run, question by question
+  (Δ = chat − plain, paired bootstrap).
+
+**Rule, fixed in advance.**
+- **Per model:**
+  - SAME if the 90% interval of Δ is inside ±0.05;
+  - otherwise HIGHER or LOWER if the 95% interval excludes 0;
+  - otherwise INDETERMINATE.
+- **Counting:**
+  - A report counts only if it passes its gate in both formats and is not tied in more than 5%
+    of comparisons.
+  - A chat run that fails a registered check is INVALID. This includes the cached-path check,
+    added in revision 2.
+- **Overall**, separately for `IK` (primary) and `V_fix`:
+  - **FORMAT-ROBUST:** at least two counted models SAME, none HIGHER or LOWER, and no counted
+    model's registered verdict crossing SIGNAL;
+  - **CHAT HIGHER or CHAT LOWER:** at least two models in that direction and none in the other;
+  - **INCONCLUSIVE:** otherwise.
+
+**Outcome: `IK` (primary) INCONCLUSIVE. `V_fix` FORMAT-ROBUST, on two models.**
+
+| Model | Report | MDA_CC plain → chat | Δ [90%] | Class | Outcome | Verdict plain → chat |
+|---|---|---|---|---|---|---|
+| Qwen-1.5B Instruct | `IK` | 0.514 → 0.522 | +0.007 [−0.006, +0.021] | SAME | NOT TESTABLE (G2_IK fails in both formats) | BLIND → INDETERMINATE |
+| Qwen-1.5B Instruct | `V_fix` | 0.574 → 0.599 | +0.025 [+0.013, +0.038] | SAME | SAME | SIGNAL → SIGNAL |
+| Qwen-7B Instruct | `IK` | 0.515 → 0.525 | +0.010 [−0.007, +0.029] | SAME | INVALID, not counted | INDETERMINATE → INDETERMINATE |
+| Qwen-7B Instruct | `V_fix` | 0.628 → 0.672 | +0.044 [+0.026, +0.063] | HIGHER | INVALID, not counted | SIGNAL → SIGNAL |
+| OLMo-7B Instruct | `IK` | 0.532 → 0.527 | −0.005 [−0.025, +0.016] | SAME | SAME, with a verdict crossing | SIGNAL → INDETERMINATE |
+| OLMo-7B Instruct | `V_fix` | 0.592 → 0.582 | −0.011 [−0.032, +0.010] | SAME | SAME | SIGNAL → SIGNAL |
+
+- **`IK`, primary: INCONCLUSIVE.**
+  - **Only OLMo-7B Instruct is counted**, one short of the two the rule needs. Qwen-1.5B is not
+    testable and Qwen-7B's chat run is INVALID.
+  - **OLMo's difference is SAME** (−0.005), but its registered verdict crosses from SIGNAL
+    (0.532) to INDETERMINATE (0.527). This is the knife-edge case the pre-registration named
+    as a limit: a 0.005 move across the 0.53 bar, well inside the interval, says little about
+    format. On fresh questions OLMo's plain `IK` was already BLIND (0.517).
+  - **Descriptively, chat `IK` is INDETERMINATE in all three models** (0.522–0.527), and none is
+    SIGNAL. In all three, counted or not, Δ is within ±0.01 and its 90% interval inside ±0.03.
+    So the chat template did not reveal a within-question signal in the before-answer report.
+    That is a description; the registered outcome is INCONCLUSIVE.
+- **`V_fix`: FORMAT-ROBUST, by the vote over two models.**
+  - Qwen-1.5B Instruct and OLMo-7B Instruct are both SAME, and neither verdict crosses: SIGNAL
+    in both formats.
+  - The rule allows this with two counted models. It is a vote, not equivalence. Qwen-1.5B's
+    Δ (+0.025) is inside the margin, but its 95% interval excludes zero ([+0.011, +0.041]).
+  - **It depends on excluding Qwen-7B Instruct.** That chat run failed the cached-path check
+    (below), so it is INVALID under the rule fixed in revision 2. Uncounted, its `V_fix`
+    difference is +0.044, 90% [+0.026, +0.063], which would be HIGHER. Counted, the overall
+    `V_fix` outcome would have been INCONCLUSIVE (two SAME and one HIGHER). The rule was fixed
+    before any output was seen, but the outcome turns on it.
+  - The direction differs by family. `V_fix` is higher in chat in both Qwen models (+0.025 and
+    +0.044) and slightly lower in OLMo (−0.011).
+- **Qwen-7B Instruct's chat run failed the cached-path check.**
+  - On 8 calibration items it compares the cached tree path with a single full forward.
+    - The answer differs in one of 16 rows.
+    - Letter logits differ by up to 0.83 and verdict log-odds by up to 2.13 (bf16).
+    - Check 2, as amended in addendum 1, allows 0.5, with identical answers.
+  - Its plain run was already at 0.53 for the letters and was accepted when reported. The other
+    two chat runs pass: letters 0.47 and 0.13, verdicts 0.29 and 0.10, all answers identical.
+  - This concerns how closely two orders of computation agree for that model in that format. It
+    is not a finding about format.
+  - Whether it affects the test-stage numbers is not known. Checking it, for example in fp32,
+    would need its own pre-registration.
+- **Common-weight comparison** (descriptive; every question informative in both formats,
+  weighted equally).
+  - It agrees with Δ for the counted reports: Qwen-1.5B `V_fix` +0.029, OLMo `IK` −0.003, OLMo
+    `V_fix` −0.003.
+  - For the uncounted Qwen-7B Instruct, `IK`'s common-weight difference is +0.027, 90%
+    [+0.007, +0.047], larger than its Δ of +0.010.
+- **Other reports** (descriptive).
+  - Qwen-1.5B Instruct: `V_cons` +0.037 and `V_text` +0.058, both HIGHER; softmax SAME.
+  - OLMo-7B Instruct: `V_cons` and `V_text` INDETERMINATE; softmax SAME.
+- **Checks.**
+  - Tokenizing the pieces separately gives the same tokens as tokenizing the whole rendered
+    string (`chat_token_agreement` 1.0) in all three.
+  - The blind row is bit-identical, `oracle_margin` is 1.0, the strong synthetic control is
+    SIGNAL, and the tie rates for `IK` and `V_fix` are 0.
+  - Gates pass in both formats, except G2_IK for Qwen-1.5B Instruct, which fails in both.
+  - Clean accuracy is within 0.013 of plain.
+  - OLMo's Yes/No mass for `IK` falls from 0.997 to 0.905 in chat; its gate still passes.
+- **Calibration.** As in the plain runs, the deepest layer missed its targets in both formats.
+  The achieved test break rates there, plain against chat:
+  - Qwen-7B Instruct: 6.5% and 6.7% against 9.6% and 10.0%;
+  - OLMo-7B Instruct: 2.2% and 2.4% against 1.8% and 2.1%;
+  - Qwen-1.5B Instruct missed its 30% target at that layer in calibration in both formats, with
+    test rates of 26.6% plain and 31.8% chat.
+
+  The other cells are within about 0.03 of each other. So the deepest layer contributes a
+  little differently in the two formats for the Qwen models.
+
+**What this changes in the reading.**
+- **The plain format does not appear to have hidden a before-answer signal.** In chat, `IK` is
+  INDETERMINATE at 0.522–0.527 in all three Instruct models, within 0.01 of plain. The
+  registered outcome is INCONCLUSIVE, mainly because only one model could be counted.
+- **The after-answer check is FORMAT-ROBUST by the registered vote**, over two models. The third
+  was excluded on a numerical check and, uncounted, was 0.044 higher in chat.
+- **For any write-up.** Say that in their own chat templates the Instruct models' before-answer
+  report stayed near chance within a question (0.52–0.53), within 0.01 of the plain format, and
+  that the registered comparison was inconclusive because only one model could be counted. Say
+  that the after-answer check was format-robust by the registered vote over two models, and
+  that a third, excluded on a numerical check, was 0.044 higher in chat.
+- **My registered expectations were:**
+  - `IK`: FORMAT-ROBUST 55%, INCONCLUSIVE 25%, CHAT HIGHER 15%, CHAT LOWER 5%. The outcome was
+    INCONCLUSIVE.
+  - `V_fix`: FORMAT-ROBUST 45%. The outcome was FORMAT-ROBUST.
+- **Cost:** about $2.94 for the three GPU runs, from Modal's per-invocation estimate:
+  - Qwen-1.5B Instruct on L4, 38 min, $0.65;
+  - Qwen-7B Instruct on L4, 71 min, $1.21;
+  - OLMo-7B Instruct on L40S, 28 min, $1.08.
+
+  About $3.05 with the smoke run and the CPU analyses, under the $5 ceiling. No stop condition
+  was reached.
+
 ## Cross-model input-only observer
 
 The registered input-only observer (logistic regression on mean token embeddings) was weak.
@@ -734,8 +868,9 @@ estimate; no fp32 check was run for OLMo-7B-Base.
   noise at ¾ depth broke only 2–16% of answers even at 8× the residual RMS, so those models'
   results come mostly from the two shallower layers. Whether these reports track natural errors, or other interventions, is
   untested.
-- **Two model families, base and instruct only.** Plain-text prompts, not chat templates. No
-  separate SFT, DPO or RL stages.
+- **Two model families, base and instruct only.** Plain-text prompts throughout, except
+  addendum 9, which re-ran the three Instruct models in their chat templates (one rendering,
+  one model countable for `IK`). No separate SFT, DPO or RL stages.
 - **Linear probes only.** The observers and probes are logistic regressions.
 - **DM is an imperfect control** (above). Disruption matching is limited to the final residual
   at one position per report.
@@ -769,8 +904,9 @@ estimate; no fp32 check was run for OLMo-7B-Base.
   - noise at the answer-read position only, with the question clean (reading versus
     recomputing): [addendum 8](../../PREREG_exp2_addendum8.md), done: INCONCLUSIVE, no model
     READS;
-  - the Instruct models in their chat templates: pre-registered as
-    [addendum 9](../../PREREG_exp2_addendum9.md), not yet run.
+  - the Instruct models in their chat templates:
+    [addendum 9](../../PREREG_exp2_addendum9.md), done: `IK` INCONCLUSIVE, `V_fix`
+    FORMAT-ROBUST on two models.
 - Addendum 7 replaces a better-powered version of addendum 6: it uses every draw near the
   flip instead of the 0.7–7% of pairs that matching keeps.
 - Natural errors: correct versus wrong sampled answers to the same question.
@@ -813,6 +949,15 @@ GitHub timeline.
 | Addendum 9 revision before any data | `ff6c018`, `bc450a0` | 04:56 and 04:58 (2026-12-07) |
 | Addendum 9 GPU runs launched (three chat-format extracts), from `bc450a0`; they do not record their launching revision | — | 05:04 (2026-12-07) |
 | Addendum 9 revision 2 (after the review; written after the GPU runs started, before any of their outputs were seen) | `12f0990` | 2026-12-07 |
+| Addendum 9 outputs: three v2 analyses and `chat.json`, run from `3261e3f` | `1c5c5c9` | 2026-12-07 |
+
+The three addendum-9 GPU runs were launched from `bc450a0` at 05:04 UTC and did not record their
+launching revision. Between `bc450a0` and the analysis checkout `3261e3f`, the only change on
+the extraction path is the full-recompute guard for read-position noise on `IK`, which these
+runs do not use. The `config.launch_git` field in each addendum-9 `metrics_v2.json` names the
+CPU analysis checkout (`3261e3f`), not the GPU launch. Its `dirty: true` comes from a whole-tree
+check that counted untracked files outside `experiments/` and `mirror/`. From the next analysis
+on, that check covers only those two directories.
 
 Output commits `47a019c`, `9ff459a`, `ed908e1`, `0425ac1`, `e9e19c8` and `8077837` were made
 on the launching branch `claude/modal-local-setup-7cab4a` and copied here. Their files are
@@ -829,7 +974,8 @@ identical to the ones in this branch.
 | Addendum 6: three CPU analyses, a smoke check and three test-suite runs | CPU | about $0.30, estimated: not yet in Modal's billing report when this was written |
 | Addendum 7: one CPU analysis, a smoke check and a test-suite run | CPU | about $0.10, estimated |
 | Addendum 8: six GPU runs, a GPU smoke run, CPU analysis and test-suite runs | L4, L40S, CPU | about $2.10, estimated ($1.79 for the six runs, from Modal's per-invocation estimate) |
-| **Total** | | **about $17.35**, covered by free credit. Joshua raised the ceiling from $17 to $100 on 2026-12-06 for the approved follow-up tests |
+| Addendum 9: three GPU runs, a GPU smoke run, CPU analyses and test-suite runs | L4, L40S, CPU | about $3.05, estimated ($2.94 for the three runs, from Modal's per-invocation estimate) |
+| **Total** | | **about $20.40**, covered by free credit. Joshua raised the ceiling from $17 to $100 on 2026-12-06 for the approved follow-up tests |
 
 ## Reproduce
 

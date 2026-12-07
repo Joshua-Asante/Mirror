@@ -72,6 +72,16 @@ the question clean and perturbed only the answer position.
   that the check depends mainly on the question, but it rests on comparing two different
   perturbations, which we registered as descriptive.
 
+**Does the plain prompt format matter?** Every run above used one plain few-shot format, the
+same for Base and Instruct. In another pre-registered follow-up we re-ran the three Instruct
+models in their own chat templates.
+- **Before answering:** the report stayed near chance within a question in chat (0.52–0.53),
+  within 0.01 of the plain format. The registered comparison was inconclusive, because only one
+  model could be counted.
+- **After answering:** the check was format-robust by the registered vote over two models. The
+  third (Qwen-7B Instruct) was excluded on a numerical check of its chat run. Uncounted, it was
+  0.044 higher in chat.
+
 ![Matched-draw AUROC by report](https://github.com/Joshua-Asante/Mirror/raw/exp2-v1/results/exp2/figures/mda_by_report_v2.png)
 
 ## Secondary finding: self-checking is mostly letter checking
@@ -86,8 +96,8 @@ whether the letter looks right to a working reader.
 - **The effects are small.** The best self-report reaches about 0.64 on a scale where 0.5 is
   chance.
 - **Narrow scope.** One task (MMLU, very likely in training data), one kind of perturbation
-  (Gaussian noise, mostly at ¼ and ½ depth), two model families, plain-text prompts rather than
-  chat templates.
+  (Gaussian noise, mostly at ¼ and ½ depth), two model families, plain-text prompts (chat
+  templates were tried for the Instruct models only).
 - **Imperfect controls.** Our "moved to the right answer vs to another wrong one" test can be
   passed by a pure disruption measure in two models, so it doesn't fully separate reading
   correctness from reacting to disruption.
@@ -117,8 +127,8 @@ Everything is at [github.com/Joshua-Asante/Mirror](https://github.com/Joshua-Asa
 - every per-question output and scorecard, which regenerate byte-for-byte;
 - the code review and its corrections, and the failed predictions.
 
-Compute cost: about $17 on Modal.
+Compute cost: about $20 on Modal.
 
 Feedback I'd most like:
 1. Is there a better control than ours for "reads correctness" vs "reacts to disruption"?
-2. Would chat-template prompts or natural (unperturbed) errors change the picture?
+2. Would natural (unperturbed) errors change the picture?
