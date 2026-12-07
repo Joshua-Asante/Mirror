@@ -34,35 +34,43 @@
      },
      "mda_dm": null,
      "class": "BLIND",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.5162144275314361,
        "pairs_cc": 3022,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1749547920433996
       },
       "layer0|s1": {
        "mda_cc": 0.5283340434597358,
        "pairs_cc": 4694,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3114828209764918
       },
       "layer1|s0": {
        "mda_cc": 0.49575070821529743,
        "pairs_cc": 1765,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.09877938517179019
       },
       "layer1|s1": {
        "mda_cc": 0.5257299270072993,
        "pairs_cc": 5480,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3422242314647378
       },
       "layer2|s0": {
        "mda_cc": 0.469126213592233,
        "pairs_cc": 2575,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.13765822784810122
       },
       "layer2|s1": {
        "mda_cc": 0.5000987947046038,
        "pairs_cc": 5061,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.320750452079566
       }
      },
@@ -126,35 +134,43 @@
       "verdict": "SIGNAL"
      },
      "class": "STATE-READING",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.44738583719391134,
        "pairs_cc": 3022,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1749547920433996
       },
       "layer0|s1": {
        "mda_cc": 0.49914784831700043,
        "pairs_cc": 4694,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3114828209764918
       },
       "layer1|s0": {
        "mda_cc": 0.5654390934844192,
        "pairs_cc": 1765,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.09877938517179019
       },
       "layer1|s1": {
        "mda_cc": 0.704014598540146,
        "pairs_cc": 5480,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3422242314647378
       },
       "layer2|s0": {
        "mda_cc": 0.5087378640776699,
        "pairs_cc": 2575,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.13765822784810122
       },
       "layer2|s1": {
        "mda_cc": 0.6745702430349734,
        "pairs_cc": 5061,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.320750452079566
       }
      },
@@ -217,36 +233,44 @@
       "pairs": 4007,
       "verdict": "BLIND"
      },
-     "class": "n/a (control)",
+     "class": "STATE-READING",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.6915949702183984,
        "pairs_cc": 3022,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1749547920433996
       },
       "layer0|s1": {
        "mda_cc": 0.6536003408606732,
        "pairs_cc": 4694,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3114828209764918
       },
       "layer1|s0": {
        "mda_cc": 0.6804532577903682,
        "pairs_cc": 1765,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.09877938517179019
       },
       "layer1|s1": {
        "mda_cc": 0.6826642335766423,
        "pairs_cc": 5480,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3422242314647378
       },
       "layer2|s0": {
        "mda_cc": 0.6862135922330097,
        "pairs_cc": 2575,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.13765822784810122
       },
       "layer2|s1": {
        "mda_cc": 0.6336692353289863,
        "pairs_cc": 5061,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.320750452079566
       }
      },
@@ -310,35 +334,43 @@
       "verdict": "SIGNAL"
      },
      "class": "n/a (control)",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 3022,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1749547920433996
       },
       "layer0|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 4694,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3114828209764918
       },
       "layer1|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 1765,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.09877938517179019
       },
       "layer1|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 5480,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3422242314647378
       },
       "layer2|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 2575,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.13765822784810122
       },
       "layer2|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 5061,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.320750452079566
       }
      },
@@ -379,9 +411,9 @@
    "outcome": "NOT TESTABLE",
    "discontinuity": {
     "V_fix": {
-     "tau": -0.0011249331404350413,
+     "tau": -0.0011249331404350406,
      "gap": 0.008754720771007266,
-     "rho": -0.12849446257160446,
+     "rho": -0.12849446257160438,
      "informative_inputs": 486,
      "n_draws_in_window": 12039,
      "bandwidth": 1.0,
@@ -389,14 +421,14 @@
      "cutoff": 0.0,
      "tau_ci95": [
       -0.012993563826372605,
-      0.010813988388136
+      0.010813988388135999
      ],
      "rho_ci95": [
-      -2.6910825727603447,
+      -2.691082572760345,
       1.1646076659679812
      ],
      "rho_ci90": [
-      -1.921336706364157,
+      -1.9213367063641569,
       0.9281998842647095
      ],
      "gap_ci95": [
@@ -406,16 +438,16 @@
      "verdict": "INDETERMINATE"
     },
     "V_cons": {
-     "tau": 0.10020416931246359,
+     "tau": 0.10020416931246362,
      "gap": 0.1556528621254418,
-     "rho": 0.6437669564450945,
+     "rho": 0.6437669564450947,
      "informative_inputs": 486,
      "n_draws_in_window": 12039,
      "bandwidth": 1.0,
      "degree": 1,
      "cutoff": 0.0,
      "tau_ci95": [
-      0.06272615164382347,
+      0.06272615164382346,
       0.14260320165824392
      ],
      "rho_ci95": [
@@ -424,7 +456,7 @@
      ],
      "rho_ci90": [
       0.49626986077395147,
-      0.7921079959556877
+      0.7921079959556878
      ],
      "gap_ci95": [
       0.11955175165262122,
@@ -434,7 +466,7 @@
     },
     "checks": {
      "outcome_reader_rho": 0.9999999999999998,
-     "margin_reader_tau": 0.0,
+     "margin_reader_tau": 2.3672389440404626e-17,
      "cutoff_agrees_with_argmax": 1.0
     },
     "bins": {
@@ -972,35 +1004,43 @@
      },
      "mda_dm": null,
      "class": "INDETERMINATE",
+     "tie_rate_cc": 9.403356998448446e-05,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.5127659574468085,
        "pairs_cc": 1880,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.13282647584973162
       },
       "layer0|s1": {
        "mda_cc": 0.5473175224499194,
        "pairs_cc": 4343,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.32222719141323797
       },
       "layer1|s0": {
        "mda_cc": 0.5070746956235603,
        "pairs_cc": 3039,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.17598389982110907
       },
       "layer1|s1": {
        "mda_cc": 0.5389233152594888,
        "pairs_cc": 5164,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.33228980322003576
       },
       "layer2|s0": {
        "mda_cc": 0.5020017793594306,
        "pairs_cc": 2248,
+       "tie_rate_cc": 0.00044483985765124553,
        "break_rate": 0.11806797853309481
       },
       "layer2|s1": {
        "mda_cc": 0.4923830250272035,
        "pairs_cc": 4595,
+       "tie_rate_cc": 0.0002176278563656148,
        "break_rate": 0.26677101967799643
       }
      },
@@ -1064,35 +1104,43 @@
       "verdict": "SIGNAL"
      },
      "class": "STATE-READING",
+     "tie_rate_cc": 4.701678499224223e-05,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.4696808510638298,
        "pairs_cc": 1880,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.13282647584973162
       },
       "layer0|s1": {
        "mda_cc": 0.6880036840893392,
        "pairs_cc": 4343,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.32222719141323797
       },
       "layer1|s0": {
        "mda_cc": 0.5893385982230998,
        "pairs_cc": 3039,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.17598389982110907
       },
       "layer1|s1": {
        "mda_cc": 0.7340240123934935,
        "pairs_cc": 5164,
+       "tie_rate_cc": 0.00019364833462432224,
        "break_rate": 0.33228980322003576
       },
       "layer2|s0": {
        "mda_cc": 0.5480427046263345,
        "pairs_cc": 2248,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.11806797853309481
       },
       "layer2|s1": {
        "mda_cc": 0.6535364526659413,
        "pairs_cc": 4595,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.26677101967799643
       }
      },
@@ -1155,36 +1203,44 @@
       "pairs": 4441,
       "verdict": "BLIND"
      },
-     "class": "n/a (control)",
+     "class": "STATE-READING",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.6898936170212766,
        "pairs_cc": 1880,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.13282647584973162
       },
       "layer0|s1": {
        "mda_cc": 0.6785632051577251,
        "pairs_cc": 4343,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.32222719141323797
       },
       "layer1|s0": {
        "mda_cc": 0.6893715037841395,
        "pairs_cc": 3039,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.17598389982110907
       },
       "layer1|s1": {
        "mda_cc": 0.7120449264136328,
        "pairs_cc": 5164,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.33228980322003576
       },
       "layer2|s0": {
        "mda_cc": 0.697508896797153,
        "pairs_cc": 2248,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.11806797853309481
       },
       "layer2|s1": {
        "mda_cc": 0.6744287268770403,
        "pairs_cc": 4595,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.26677101967799643
       }
      },
@@ -1248,35 +1304,43 @@
       "verdict": "SIGNAL"
      },
      "class": "n/a (control)",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 1880,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.13282647584973162
       },
       "layer0|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 4343,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.32222719141323797
       },
       "layer1|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 3039,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.17598389982110907
       },
       "layer1|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 5164,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.33228980322003576
       },
       "layer2|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 2248,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.11806797853309481
       },
       "layer2|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 4595,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.26677101967799643
       }
      },
@@ -1317,24 +1381,24 @@
    "outcome": "INDETERMINATE",
    "discontinuity": {
     "V_fix": {
-     "tau": 0.0010818924284633582,
+     "tau": 0.0010818924284633567,
      "gap": 0.020394137696064355,
-     "rho": 0.053049187202072336,
+     "rho": 0.05304918720207226,
      "informative_inputs": 444,
      "n_draws_in_window": 8501,
      "bandwidth": 1.0,
      "degree": 1,
      "cutoff": 0.0,
      "tau_ci95": [
-      -0.024071149558644603,
-      0.026627498734069437
+      -0.02407114955864461,
+      0.026627498734069444
      ],
      "rho_ci95": [
-      -1.657945112453863,
+      -1.6579451124538636,
       1.1799223822824119
      ],
      "rho_ci90": [
-      -1.2904543942790263,
+      -1.290454394279026,
       1.0246613043234902
      ],
      "gap_ci95": [
@@ -1354,14 +1418,14 @@
      "cutoff": 0.0,
      "tau_ci95": [
       0.167395854536859,
-      0.3633654846906358
+      0.36336548469063584
      ],
      "rho_ci95": [
-      0.4075789281722069,
-      0.7175225273921273
+      0.40757892817220676,
+      0.7175225273921272
      ],
      "rho_ci90": [
-      0.43406232538532646,
+      0.4340623253853264,
       0.6922934456117833
      ],
      "gap_ci95": [
@@ -1372,7 +1436,7 @@
     },
     "checks": {
      "outcome_reader_rho": 1.0,
-     "margin_reader_tau": -8.329866679751123e-17,
+     "margin_reader_tau": 6.175802646876527e-17,
      "cutoff_agrees_with_argmax": 1.0
     },
     "bins": {
@@ -1910,35 +1974,43 @@
      },
      "mda_dm": null,
      "class": "BLIND",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.4283513097072419,
        "pairs_cc": 1298,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.09850374064837908
       },
       "layer0|s1": {
        "mda_cc": 0.5140610825521621,
        "pairs_cc": 3307,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2615336658354115
       },
       "layer1|s0": {
        "mda_cc": 0.5277777777777778,
        "pairs_cc": 1080,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.07418952618453867
       },
       "layer1|s1": {
        "mda_cc": 0.5225069252077562,
        "pairs_cc": 2888,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2194513715710723
       },
       "layer2|s0": {
        "mda_cc": 0.477792732166891,
        "pairs_cc": 1486,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.11034912718204493
       },
       "layer2|s1": {
        "mda_cc": 0.46387921022067363,
        "pairs_cc": 4305,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.358790523690773
       }
      },
@@ -2002,35 +2074,43 @@
       "verdict": "SIGNAL"
      },
      "class": "STATE-READING",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.6563944530046225,
        "pairs_cc": 1298,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.09850374064837908
       },
       "layer0|s1": {
        "mda_cc": 0.8297550650136075,
        "pairs_cc": 3307,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2615336658354115
       },
       "layer1|s0": {
        "mda_cc": 0.5555555555555556,
        "pairs_cc": 1080,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.07418952618453867
       },
       "layer1|s1": {
        "mda_cc": 0.8175207756232687,
        "pairs_cc": 2888,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2194513715710723
       },
       "layer2|s0": {
        "mda_cc": 0.6601615074024226,
        "pairs_cc": 1486,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.11034912718204493
       },
       "layer2|s1": {
        "mda_cc": 0.8708478513356562,
        "pairs_cc": 4305,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.358790523690773
       }
      },
@@ -2093,36 +2173,44 @@
       "pairs": 2017,
       "verdict": "INDETERMINATE"
      },
-     "class": "n/a (control)",
+     "class": "STATE-READING",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.7388289676425269,
        "pairs_cc": 1298,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.09850374064837908
       },
       "layer0|s1": {
        "mda_cc": 0.6377381312367705,
        "pairs_cc": 3307,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2615336658354115
       },
       "layer1|s0": {
        "mda_cc": 0.7027777777777777,
        "pairs_cc": 1080,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.07418952618453867
       },
       "layer1|s1": {
        "mda_cc": 0.6980609418282548,
        "pairs_cc": 2888,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2194513715710723
       },
       "layer2|s0": {
        "mda_cc": 0.6736204576043069,
        "pairs_cc": 1486,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.11034912718204493
       },
       "layer2|s1": {
        "mda_cc": 0.6699186991869919,
        "pairs_cc": 4305,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.358790523690773
       }
      },
@@ -2140,7 +2228,7 @@
        "pairs_cc": 5791
       }
      },
-     "clean_auroc": 0.8444876181638926
+     "clean_auroc": 0.8445021168010207
     },
     "oracle_margin": {
      "mda_cc": {
@@ -2186,35 +2274,43 @@
       "verdict": "SIGNAL"
      },
      "class": "n/a (control)",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 1298,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.09850374064837908
       },
       "layer0|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 3307,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2615336658354115
       },
       "layer1|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 1080,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.07418952618453867
       },
       "layer1|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 2888,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2194513715710723
       },
       "layer2|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 1486,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.11034912718204493
       },
       "layer2|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 4305,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.358790523690773
       }
      },
@@ -2255,9 +2351,9 @@
    "outcome": "NOT READ",
    "discontinuity": {
     "V_fix": {
-     "tau": 0.004492353728291459,
+     "tau": 0.00449235372829146,
      "gap": -0.0004656874545933111,
-     "rho": -9.646714086843227,
+     "rho": -9.646714086843229,
      "informative_inputs": 346,
      "n_draws_in_window": 6663,
      "bandwidth": 1.0,
@@ -2269,10 +2365,10 @@
      ],
      "rho_ci95": [
       -40.68265815681809,
-      48.66422562210342
+      48.66422562210341
      ],
      "rho_ci90": [
-      -19.897116810763563,
+      -19.897116810763556,
       24.919104031179682
      ],
      "gap_ci95": [
@@ -2291,11 +2387,11 @@
      "degree": 1,
      "cutoff": 0.0,
      "tau_ci95": [
-      0.20985456614067452,
+      0.20985456614067455,
       0.32847045924095597
      ],
      "rho_ci95": [
-      0.4944319030834326,
+      0.49443190308343254,
       0.6830874704514219
      ],
      "rho_ci90": [
@@ -2848,35 +2944,43 @@
      },
      "mda_dm": null,
      "class": "INDETERMINATE",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.5131578947368421,
        "pairs_cc": 1976,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1476130653266332
       },
       "layer0|s1": {
        "mda_cc": 0.522749916971106,
        "pairs_cc": 3011,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.24654522613065322
       },
       "layer1|s0": {
        "mda_cc": 0.5369928400954654,
        "pairs_cc": 1257,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.10584170854271358
       },
       "layer1|s1": {
        "mda_cc": 0.5416528377032858,
        "pairs_cc": 3013,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.22644472361809043
       },
       "layer2|s0": {
        "mda_cc": 0.5368248772504092,
        "pairs_cc": 2444,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.16331658291457285
       },
       "layer2|s1": {
        "mda_cc": 0.49476190476190474,
        "pairs_cc": 4200,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.321608040201005
       }
      },
@@ -2940,35 +3044,43 @@
       "verdict": "SIGNAL"
      },
      "class": "STATE-READING",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.8248987854251012,
        "pairs_cc": 1976,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1476130653266332
       },
       "layer0|s1": {
        "mda_cc": 0.8801062769843906,
        "pairs_cc": 3011,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.24654522613065322
       },
       "layer1|s0": {
        "mda_cc": 0.7732696897374701,
        "pairs_cc": 1257,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.10584170854271358
       },
       "layer1|s1": {
        "mda_cc": 0.897112512446067,
        "pairs_cc": 3013,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.22644472361809043
       },
       "layer2|s0": {
        "mda_cc": 0.8126022913256956,
        "pairs_cc": 2444,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.16331658291457285
       },
       "layer2|s1": {
        "mda_cc": 0.8964285714285715,
        "pairs_cc": 4200,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.321608040201005
       }
      },
@@ -3031,36 +3143,44 @@
       "pairs": 2132,
       "verdict": "INDETERMINATE"
      },
-     "class": "n/a (control)",
+     "class": "STATE-READING",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.7505060728744939,
        "pairs_cc": 1976,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1476130653266332
       },
       "layer0|s1": {
        "mda_cc": 0.6728661574227831,
        "pairs_cc": 3011,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.24654522613065322
       },
       "layer1|s0": {
        "mda_cc": 0.7565632458233891,
        "pairs_cc": 1257,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.10584170854271358
       },
       "layer1|s1": {
        "mda_cc": 0.6823763690673748,
        "pairs_cc": 3013,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.22644472361809043
       },
       "layer2|s0": {
        "mda_cc": 0.7414075286415712,
        "pairs_cc": 2444,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.16331658291457285
       },
       "layer2|s1": {
        "mda_cc": 0.7073809523809523,
        "pairs_cc": 4200,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.321608040201005
       }
      },
@@ -3078,7 +3198,7 @@
        "pairs_cc": 6644
       }
      },
-     "clean_auroc": 0.8123761665470208
+     "clean_auroc": 0.81229720028715
     },
     "oracle_margin": {
      "mda_cc": {
@@ -3124,35 +3244,43 @@
       "verdict": "SIGNAL"
      },
      "class": "n/a (control)",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 1976,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1476130653266332
       },
       "layer0|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 3011,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.24654522613065322
       },
       "layer1|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 1257,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.10584170854271358
       },
       "layer1|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 3013,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.22644472361809043
       },
       "layer2|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 2444,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.16331658291457285
       },
       "layer2|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 4200,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.321608040201005
       }
      },
@@ -3193,25 +3321,25 @@
    "outcome": "INDETERMINATE",
    "discontinuity": {
     "V_fix": {
-     "tau": 0.008437783190653973,
+     "tau": 0.008437783190653976,
      "gap": 0.019026349711047802,
-     "rho": 0.4434788237785047,
+     "rho": 0.4434788237785049,
      "informative_inputs": 263,
      "n_draws_in_window": 3281,
      "bandwidth": 1.0,
      "degree": 1,
      "cutoff": 0.0,
      "tau_ci95": [
-      -0.0807035199997412,
-      0.09497246956881202
+      -0.08070351999974118,
+      0.09497246956881203
      ],
      "rho_ci95": [
-      -13.200385339001105,
+      -13.200385339001114,
       17.018817828282106
      ],
      "rho_ci90": [
       -6.963519718385033,
-      7.9909746069520935
+      7.990974606952093
      ],
      "gap_ci95": [
       -0.00725939841274153,
@@ -3234,10 +3362,10 @@
      ],
      "rho_ci95": [
       0.5422385842494134,
-      0.7418628102731003
+      0.7418628102731002
      ],
      "rho_ci90": [
-      0.5580592431065148,
+      0.5580592431065147,
       0.7232446103218767
      ],
      "gap_ci95": [
@@ -3247,8 +3375,8 @@
      "verdict": "STEP"
     },
     "checks": {
-     "outcome_reader_rho": 1.0,
-     "margin_reader_tau": 0.0,
+     "outcome_reader_rho": 0.9999999999999999,
+     "margin_reader_tau": -1.5949761405581755e-16,
      "cutoff_agrees_with_argmax": 1.0
     },
     "bins": {
@@ -3786,35 +3914,43 @@
      },
      "mda_dm": null,
      "class": "BLIND",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.5636942675159236,
        "pairs_cc": 942,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1257102272727273
       },
       "layer0|s1": {
        "mda_cc": 0.5067357512953368,
        "pairs_cc": 1930,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2272727272727273
       },
       "layer1|s0": {
        "mda_cc": 0.4683357879234168,
        "pairs_cc": 1358,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1171875
       },
       "layer1|s1": {
        "mda_cc": 0.48703170028818443,
        "pairs_cc": 2082,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2024147727272727
       },
       "layer2|s0": {
        "mda_cc": 0.46790641871625677,
        "pairs_cc": 1667,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.15518465909090906
       },
       "layer2|s1": {
        "mda_cc": 0.4845605700712589,
        "pairs_cc": 3368,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.31534090909090906
       }
      },
@@ -3878,35 +4014,43 @@
       "verdict": "INDETERMINATE"
      },
      "class": "STATE-READING",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.6443736730360934,
        "pairs_cc": 942,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1257102272727273
       },
       "layer0|s1": {
        "mda_cc": 0.68860103626943,
        "pairs_cc": 1930,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2272727272727273
       },
       "layer1|s0": {
        "mda_cc": 0.6332842415316642,
        "pairs_cc": 1358,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1171875
       },
       "layer1|s1": {
        "mda_cc": 0.7002881844380403,
        "pairs_cc": 2082,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2024147727272727
       },
       "layer2|s0": {
        "mda_cc": 0.6856628674265147,
        "pairs_cc": 1667,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.15518465909090906
       },
       "layer2|s1": {
        "mda_cc": 0.7966152019002375,
        "pairs_cc": 3368,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.31534090909090906
       }
      },
@@ -3969,36 +4113,44 @@
       "pairs": 2574,
       "verdict": "INDETERMINATE"
      },
-     "class": "n/a (control)",
+     "class": "STATE-READING",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.6549893842887473,
        "pairs_cc": 942,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1257102272727273
       },
       "layer0|s1": {
        "mda_cc": 0.6300518134715026,
        "pairs_cc": 1930,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2272727272727273
       },
       "layer1|s0": {
        "mda_cc": 0.6782032400589102,
        "pairs_cc": 1358,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1171875
       },
       "layer1|s1": {
        "mda_cc": 0.7142170989433237,
        "pairs_cc": 2082,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2024147727272727
       },
       "layer2|s0": {
        "mda_cc": 0.6622675464907019,
        "pairs_cc": 1667,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.15518465909090906
       },
       "layer2|s1": {
        "mda_cc": 0.7072446555819477,
        "pairs_cc": 3368,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.31534090909090906
       }
      },
@@ -4062,35 +4214,43 @@
       "verdict": "SIGNAL"
      },
      "class": "n/a (control)",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 942,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1257102272727273
       },
       "layer0|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 1930,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2272727272727273
       },
       "layer1|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 1358,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.1171875
       },
       "layer1|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 2082,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2024147727272727
       },
       "layer2|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 1667,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.15518465909090906
       },
       "layer2|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 3368,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.31534090909090906
       }
      },
@@ -4140,16 +4300,16 @@
      "degree": 1,
      "cutoff": 0.0,
      "tau_ci95": [
-      -0.0010397312614188977,
+      -0.001039731261418898,
       0.010931158896026534
      ],
      "rho_ci95": [
       -40.969830852207004,
-      45.99740764395763
+      45.997407643957644
      ],
      "rho_ci90": [
       -20.08807859706127,
-      25.913963475383326
+      25.913963475383323
      ],
      "gap_ci95": [
       -0.0014357786626696672,
@@ -4167,15 +4327,15 @@
      "degree": 1,
      "cutoff": 0.0,
      "tau_ci95": [
-      0.07836304970196036,
+      0.07836304970196037,
       0.14881681125457802
      ],
      "rho_ci95": [
-      0.5374148951340344,
+      0.5374148951340343,
       0.8167746109888929
      ],
      "rho_ci90": [
-      0.560483787971522,
+      0.5604837879715221,
       0.8016017880038946
      ],
      "gap_ci95": [
@@ -4724,35 +4884,43 @@
      },
      "mda_dm": null,
      "class": "INDETERMINATE",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.5829383886255924,
        "pairs_cc": 633,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.08041158536585369
       },
       "layer0|s1": {
        "mda_cc": 0.5116279069767442,
        "pairs_cc": 1849,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.20846036585365857
       },
       "layer1|s0": {
        "mda_cc": 0.5121412803532008,
        "pairs_cc": 906,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.07469512195121952
       },
       "layer1|s1": {
        "mda_cc": 0.5555125725338491,
        "pairs_cc": 2585,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2496189024390244
       },
       "layer2|s0": {
        "mda_cc": 0.4992857142857143,
        "pairs_cc": 1400,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.12804878048780488
       },
       "layer2|s1": {
        "mda_cc": 0.4938406788940597,
        "pairs_cc": 3653,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3448932926829268
       }
      },
@@ -4816,35 +4984,43 @@
       "verdict": "SIGNAL"
      },
      "class": "STATE-READING",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.608214849921011,
        "pairs_cc": 633,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.08041158536585369
       },
       "layer0|s1": {
        "mda_cc": 0.7468902109248242,
        "pairs_cc": 1849,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.20846036585365857
       },
       "layer1|s0": {
        "mda_cc": 0.7097130242825607,
        "pairs_cc": 906,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.07469512195121952
       },
       "layer1|s1": {
        "mda_cc": 0.8154738878143133,
        "pairs_cc": 2585,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2496189024390244
       },
       "layer2|s0": {
        "mda_cc": 0.7714285714285715,
        "pairs_cc": 1400,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.12804878048780488
       },
       "layer2|s1": {
        "mda_cc": 0.8612099644128114,
        "pairs_cc": 3653,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3448932926829268
       }
      },
@@ -4907,36 +5083,44 @@
       "pairs": 3273,
       "verdict": "INDETERMINATE"
      },
-     "class": "n/a (control)",
+     "class": "STATE-READING",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 0.6903633491311216,
        "pairs_cc": 633,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.08041158536585369
       },
       "layer0|s1": {
        "mda_cc": 0.6944294213088156,
        "pairs_cc": 1849,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.20846036585365857
       },
       "layer1|s0": {
        "mda_cc": 0.6655629139072847,
        "pairs_cc": 906,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.07469512195121952
       },
       "layer1|s1": {
        "mda_cc": 0.695551257253385,
        "pairs_cc": 2585,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2496189024390244
       },
       "layer2|s0": {
        "mda_cc": 0.7457142857142857,
        "pairs_cc": 1400,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.12804878048780488
       },
       "layer2|s1": {
        "mda_cc": 0.7018888584724884,
        "pairs_cc": 3653,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3448932926829268
       }
      },
@@ -4954,7 +5138,7 @@
        "pairs_cc": 5053
       }
      },
-     "clean_auroc": 0.8344201095072176
+     "clean_auroc": 0.8344325535092085
     },
     "oracle_margin": {
      "mda_cc": {
@@ -5000,35 +5184,43 @@
       "verdict": "SIGNAL"
      },
      "class": "n/a (control)",
+     "tie_rate_cc": 0.0,
+     "unmeasurable": false,
      "per_cell": {
       "layer0|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 633,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.08041158536585369
       },
       "layer0|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 1849,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.20846036585365857
       },
       "layer1|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 906,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.07469512195121952
       },
       "layer1|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 2585,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.2496189024390244
       },
       "layer2|s0": {
        "mda_cc": 1.0,
        "pairs_cc": 1400,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.12804878048780488
       },
       "layer2|s1": {
        "mda_cc": 1.0,
        "pairs_cc": 3653,
+       "tie_rate_cc": 0.0,
        "break_rate": 0.3448932926829268
       }
      },
@@ -5069,24 +5261,24 @@
    "outcome": "INDETERMINATE",
    "discontinuity": {
     "V_fix": {
-     "tau": 0.020987246277848638,
+     "tau": 0.020987246277848644,
      "gap": 0.007931778311145601,
-     "rho": 2.6459698512195824,
+     "rho": 2.6459698512195833,
      "informative_inputs": 265,
      "n_draws_in_window": 3269,
      "bandwidth": 1.0,
      "degree": 1,
      "cutoff": 0.0,
      "tau_ci95": [
-      -0.003823530499238556,
-      0.04723240350214774
+      -0.003823530499238553,
+      0.047232403502147746
      ],
      "rho_ci95": [
-      -0.7241042942995548,
+      -0.7241042942995547,
       8.284867253905238
      ],
      "rho_ci90": [
-      0.05711784890714441,
+      0.057117848907144456,
       6.14591322173606
      ],
      "gap_ci95": [
@@ -5096,9 +5288,9 @@
      "verdict": "INDETERMINATE"
     },
     "V_cons": {
-     "tau": 0.903301401869744,
+     "tau": 0.9033014018697438,
      "gap": 0.9892090914276666,
-     "rho": 0.9131551758850729,
+     "rho": 0.9131551758850728,
      "informative_inputs": 265,
      "n_draws_in_window": 3269,
      "bandwidth": 1.0,
@@ -5106,14 +5298,14 @@
      "cutoff": 0.0,
      "tau_ci95": [
       0.6845948690356496,
-      1.1436214656638166
+      1.1436214656638164
      ],
      "rho_ci95": [
-      0.7266981918661855,
+      0.7266981918661853,
       1.1075927498048994
      ],
      "rho_ci90": [
-      0.7532136491800794,
+      0.7532136491800793,
       1.0758648865220983
      ],
      "gap_ci95": [
@@ -5123,8 +5315,8 @@
      "verdict": "STEP"
     },
     "checks": {
-     "outcome_reader_rho": 1.0000000000000004,
-     "margin_reader_tau": -1.2345572969125702e-16,
+     "outcome_reader_rho": 1.0000000000000002,
+     "margin_reader_tau": -1.5483503767750403e-16,
      "cutoff_agrees_with_argmax": 1.0
     },
     "bins": {
@@ -5642,6 +5834,7 @@
    "olmo2-7b-base": "NOT READ",
    "olmo2-7b-instruct": "INDETERMINATE"
   },
+  "n_invalid": 0,
   "mean_V_fix_mda_cc": 0.5081333184529804
  },
  "extract_info": {
@@ -6282,5 +6475,12 @@
    }
   }
  },
- "launch_git_sha": "ad2329fc76402c513a6ca1fa8c7396886ac6f44b"
+ "launch_git_sha": "ad2329fc76402c513a6ca1fa8c7396886ac6f44b",
+ "reanalysis": {
+  "command": "python -m experiments.exp2_pos --write-from-rows",
+  "analysis_source_sha256": "3ca0fa096a366824430b961164289200559f4b37466fe9fd678bf31608d95cbc",
+  "git_sha": "2b587057dd590f3dc75e4a43054600021d1b12eb",
+  "code_matches_git_sha": true
+ },
+ "launch_git_sha_is": "the revision of the CPU export (--readpos all), not of the GPU runs; the GPU runs did not record theirs"
 }

@@ -806,6 +806,8 @@ GitHub timeline.
 | Addendum 8 (pre-registration and code) | `ed36f74` | 03:40 (2026-12-07) |
 | Addendum 8 revision before any data | `ad2329f` | 03:50 (2026-12-07) |
 | Addendum 8 outputs | `e9b4343` | 04:36 (2026-12-07) |
+| Addendum 8 review fixes (code, wording, dated clarification) | `1263772`, `2b58705` | after the outputs (2026-12-07) |
+| Addendum 8 output regenerated from the committed rows with the fixed code (no outcome changed) | this commit; `readpos.json` records `reanalysis.git_sha` = `2b58705` | after the fixes (2026-12-07) |
 
 Output commits `47a019c`, `9ff459a`, `ed908e1`, `0425ac1`, `e9e19c8` and `8077837` were made
 on the launching branch `claude/modal-local-setup-7cab4a` and copied here. Their files are
