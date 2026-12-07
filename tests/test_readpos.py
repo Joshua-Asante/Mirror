@@ -136,6 +136,9 @@ def test_testpos_pipeline_end_to_end(runner, tmp_path):
     out = str(tmp_path)
     calib = calibrate_pos(runner, items, SMOKE, out, smoke=True, log=lambda s: None)
     assert os.path.exists(os.path.join(out, "calib_pos.json")) and set(calib["scales"]) == {str(j) for j in calib["layers"]}
+    for j in calib["layers"]:                     # one calibration pass per layer: 1 + grid x draws rows
+        G = load_stage(os.path.join(out, f"cal_gridpos_j{j}"))
+        assert G["letters"].shape[1] == 1 + len(calib["grid"]) * SMOKE["cal_draws"]
     run_stage(runner, items, "testpos", calib, SMOKE, os.path.join(out, "testpos"), log=lambda s: None)
     T = load_stage(os.path.join(out, "testpos"))
     R = 2 + 2 * len(calib["layers"]) * SMOKE["K"]

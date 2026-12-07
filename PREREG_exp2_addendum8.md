@@ -66,6 +66,9 @@ position-dependent questions.
   recorded, as in the registered calibration.
 - **Seeds.** Noise is drawn per (item, cell, draw) with its own seeds: the registered seeds
   plus 8000.
+- **Batching.** The grid runs as one pass per layer (a clean row plus 10 scales × 2 draws, 21
+  rows), so no batch is larger than the registered test stage's 50 rows. A draw depends only
+  on (seed, item, cell, draw), so the split changes no draw.
 
 **Blind row.** Noise is added to the *last* layer's output at the read position. This reaches
 the letter logits but no later token, because keys and values come from layer inputs. So it
@@ -107,7 +110,7 @@ The registered metrics, verdicts and classes, computed exactly as in the v2 anal
 | DISRUPTION-ONLY | DISRUPTION-ONLY |
 | INDETERMINATE or UNDETERMINED | as named |
 
-**NOT TESTABLE** if either of these holds:
+**NOT TESTABLE** (unless INVALID, below) if either of these holds:
 - the model fails gate G2. Its clean rows are the registered ones, so this is expected for
   Qwen-1.5B Base;
 - under this noise, fewer than 5% of clean-correct test draws break.
@@ -119,12 +122,17 @@ The registered metrics, verdicts and classes, computed exactly as in the v2 anal
 
 ## Validity checks (per model, before any verdict)
 
-1. `oracle_margin` scores exactly 1.0 (MDA_CC).
-2. Softmax is SIGNAL. It is read at the perturbed position itself, so this checks that the
-   noise acts.
-3. On the blind row, every `T_X` is within 0.01 log-odds of the clean row.
+Applied to every model:
+1. `oracle_margin` scores exactly 1.0 (MDA_CC), where it has pairs.
+2. On the blind row, every `T_X` is within 0.01 log-odds of the clean row.
 
-If any of these fails, the model is INVALID.
+Applied to testable models:
+3. Softmax is SIGNAL. UNDETERMINED fails this check. Softmax is read at the perturbed position
+   itself, so this checks that the noise acts. A model with too few breaks for that is already
+   NOT TESTABLE, so the check is not applied to it.
+
+If any of these fails, the model is INVALID. INVALID takes precedence over NOT TESTABLE, which
+takes precedence over the verdict.
 
 ## Reported, not part of the rule
 
@@ -134,6 +142,8 @@ If any of these fails, the model is INVALID.
 - `V_fix` under ITEM noise (the committed v2 result), side by side.
 - The addendum-7 discontinuity test on these rows, for `V_fix` and `V_cons`.
 - The break rate per cell, and the calibration table and flags.
+- `V_fix`'s MDA_CC per layer (both scales pooled) and per cell. These show whether any
+  tracking is concentrated at some depths (see the limits on NOT READ).
 
 ## What the outcomes would mean
 
@@ -144,9 +154,14 @@ If any of these fails, the model is INVALID.
   - It is not evidence of a separate introspective mechanism.
   - It would be the first positive answer in this project to "does a self-report read internal
     state rather than input?"
-- **NOT READ.** With the question clean, the check does not track a break made at the answer
-  position. Its tracking under ITEM noise then came from recomputing from the perturbed
-  question.
+- **NOT READ.** With the question clean, the check does not use what noise at these layers
+  changes at the answer position.
+  - It does not show that the check ignores that position. The noise is added to the output
+    of layer j, so later tokens see it only through that position's keys and values at layers
+    above j. A check that reads the answer state there at layer j or below sees the clean state
+    and would look NOT READ.
+  - So it does not show that the tracking under ITEM noise came from recomputing from the
+    question. That is one possibility; reading the position at shallower layers is another.
 - **DISRUPTION-ONLY.** The check responds to how much the answer position was disturbed, not
   to whether the answer broke.
 - **INCONCLUSIVE.** Stated as such.
@@ -158,6 +173,11 @@ If any of these fails, the model is INVALID.
 - The verdict also attends to the written letter (position 2), whose own representation
   depends on position 1 from layer j up. "The state at the answer-read position" includes what
   later positions compute from it.
+- The noise reaches later tokens only through the read position's keys and values above layer
+  j. So both READS and NOT READ concern the state at layers above j, not the position as a
+  whole. This matters most for the cell at three-quarter depth, where few layers remain. The
+  rule pools the three layers; the per-layer MDA_CC is reported to show where any tracking
+  sits.
 
 ## Expectation, registered beforehand
 
@@ -203,3 +223,19 @@ modal run --detach experiments/exp2_modal.py --model olmo2-7b-instruct --gpu L40
 modal run experiments/exp2_modal.py --readpos all       # writes results/exp2/readpos.json and rows_testpos.npz
 python -m experiments.exp2_pos --from-rows              # recomputes from the committed arrays
 ```
+
+## Revision, 2026-12-07, before any data
+
+The first version of this file went up on 2026-12-07 at commit ed36f74. The local session
+reviewed it before launching anything and found four problems. They are fixed here, before
+any model has been run with this design:
+1. **Softmax check.** The code also accepted an UNDETERMINED softmax; the text required
+   SIGNAL. Now both require SIGNAL, applied to testable models only (see the validity checks).
+2. **Precedence.** The code decided NOT TESTABLE before validity. Now validity comes first,
+   as the text says.
+3. **NOT READ.** It was narrowed to what noise above layer j can show. The per-layer MDA_CC is
+   now a named descriptive check, and the layer caveat is added to the limits.
+4. **Memory.** The calibration grid now runs one layer per pass, keeping the batch below the
+   registered 50 rows. The design and the draws are unchanged.
+
+The rule, the thresholds and the expectations did not change.

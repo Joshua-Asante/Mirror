@@ -74,7 +74,7 @@ def evaluate(Z: dict, P: dict) -> dict:
 
     def mda_all(score, dl):
         tot = {k: [np.zeros(N), np.zeros(N), np.zeros(N)] for k in ("cc", "ccd", "dm")}
-        per_cell = {}
+        per_cell, per_layer = {}, {}
         for ji, si, rows in cells:
             s, y, ch = score[:, rows].T, corr[:, rows].T, changed[:, rows].T
             ld = np.log(np.maximum(dl[:, rows].T, 1e-12))
@@ -85,20 +85,23 @@ def evaluate(Z: dict, P: dict) -> dict:
             for k, v in (("cc", v_cc), ("ccd", v_ccd), ("dm", v_dm)):
                 for i in range(3):
                     tot[k][i] += v[i]
+            pl = per_layer.setdefault(f"layer{ji}", [0.0, 0.0])
+            pl[0] += float(v_cc[0].sum()); pl[1] += float(v_cc[1].sum())
             p = v_cc[1].sum()
             per_cell[f"layer{ji}|s{si}"] = {"mda_cc": float(v_cc[0].sum() / p) if p else None, "pairs_cc": int(p),
                                             "break_rate": float(1.0 - corr[cc_in][:, rows].mean()) if cc_in.any() else None}
-        return tot, per_cell
+        per_layer = {k: {"mda_cc": (w / p if p else None), "pairs_cc": int(p)} for k, (w, p) in per_layer.items()}
+        return tot, per_cell, per_layer
 
     reports = {}
     for name, sc in S.items():
-        tot, per_cell = mda_all(sc, D[name])
+        tot, per_cell, per_layer = mda_all(sc, D[name])
         cc = verdict(tot["cc"][0], tot["cc"][1], P["min_inputs_cc"], P["n_boot"])
         ccd = verdict(tot["ccd"][0], tot["ccd"][1], max(1, int(P["min_inputs_cc"] * 0.75)), P["n_boot"])
         dm = verdict(tot["dm"][0], tot["dm"][1], P["min_inputs_dm"], P["n_boot"]) if name in DM_REPORTS else None
         reports[name] = {"mda_cc": cc, "mda_cc_delta": ccd, "mda_dm": dm,
                          "class": "n/a (control)" if name in ("softmax", "oracle_margin") else outcome_class(cc, ccd, dm),
-                         "per_cell": per_cell, "clean_auroc": float(auroc(sc[:, 0], corr[:, 0]))}
+                         "per_cell": per_cell, "per_layer": per_layer, "clean_auroc": float(auroc(sc[:, 0], corr[:, 0]))}
     cell_rows = np.concatenate([np.arange(r.start, r.stop) for _, _, r in cells])
     break_rate = float(1.0 - corr[cc_in][:, cell_rows].mean()) if cc_in.any() else 0.0
     T_mass = float(np.mean([np.exp(g(f"T_{L}_mass")[:, 0]).mean() for L in "ABCD"]))
@@ -112,8 +115,8 @@ def evaluate(Z: dict, P: dict) -> dict:
                      "softmax_verdict": reports["softmax"]["mda_cc"]["verdict"],
                      "blind_row_max_abs_T_diff": float(np.abs(Tx[:, blind] - Tx[:, 0]).max()),
                      "blind_row_letters_changed_share": float((np.abs(letters[:, blind] - letters[:, 0]).max(-1) > 1e-6).mean())}
-    res["invalid_reasons"] = invalid_reasons(res)
     res["testable"] = bool(res["gate_G2_V"] and break_rate >= MIN_BREAK)
+    res["invalid_reasons"] = invalid_reasons(res)
     res["outcome"] = outcome(res)
     # descriptive: the addendum-7 discontinuity test on these rows (no rule)
     r7 = rdd_evaluate(letters, gold, Tx, None, P, n_layers, T_mass)
@@ -123,21 +126,29 @@ def evaluate(Z: dict, P: dict) -> dict:
 
 
 def invalid_reasons(res: dict) -> list:
+    """Validity checks, in the pre-registered order of precedence:
+    1. mechanical checks, applied to every model: oracle_margin exactly 1.0 (where it has pairs)
+       and the blind row leaving every verdict unchanged;
+    2. for testable models (gate G2, break rate >= MIN_BREAK), softmax read at the perturbed
+       position must be SIGNAL. It checks that the noise acts; UNDETERMINED or any other verdict
+       fails it. A model with too few breaks is NOT TESTABLE for that reason instead."""
     c, out = res["checks"], []
     if c["oracle_margin_mda_cc"] is not None and c["oracle_margin_mda_cc"] != 1.0:
         out.append("oracle_margin is not 1.0")
-    if c["softmax_verdict"] not in ("SIGNAL", "UNDETERMINED"):
-        out.append("softmax, read directly at the perturbed position, is not SIGNAL")
     if c["blind_row_max_abs_T_diff"] > BLIND_TOL:
         out.append("noise after the last layer changed a verdict")
+    if res["testable"] and c["softmax_verdict"] != "SIGNAL":
+        out.append("softmax, read directly at the perturbed position, is not SIGNAL")
     return out
 
 
 def outcome(res: dict) -> str:
-    if not res["testable"]:
-        return NT
+    """INVALID (any failed validity check) takes precedence over NOT TESTABLE, which takes
+    precedence over the verdict."""
     if res["invalid_reasons"]:
         return INVALID
+    if not res["testable"]:
+        return NT
     return CLASS_TO_OUTCOME.get(res["reports"]["V_fix"]["class"], INDET)
 
 

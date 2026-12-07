@@ -85,7 +85,7 @@ def row_specs(stage: str, calib: dict | None, P: dict, layers: list[int], n: int
     """Row 0 is clean. Spec = (layer, absolute std, draw, cell tag)."""
     rows = [None]
     if stage == "gridpos":                       # addendum 8: grid at the answer-read position
-        for j in layers:
+        for j in calib.get("grid_layers", layers):   # one layer per pass keeps the batch at 21 rows
             for gi, s in enumerate(calib["grid"]):
                 for k in range(P["cal_draws"]):
                     rows.append((j, s * calib["m"][str(j)], k, f"pos|j{j}|g{gi}"))
@@ -227,17 +227,25 @@ def calibrate_pos(runner, cal_items, P: dict, out: str, smoke: bool = False, log
     C = load_stage(os.path.join(out, "cal_clean_pos"))
     calib = {"layers": layers, "n_layers": n, "grid": grid, "position": "answer-read (branch token 1)",
              "m": {str(j): float(np.median(C[f"rms_{j}"][:, 0])) for j in layers + [n]}}
-    t_grid = run_stage(runner, cal_items, "gridpos", calib, P, os.path.join(out, "cal_gridpos"), log)
-    G = load_stage(os.path.join(out, "cal_gridpos"))
-    corr = G["letters"].argmax(-1) == G["gold"][:, None]
-    cc = corr[:, 0]
+    # One pass per layer (1 clean + len(grid) x cal_draws rows each), so the batch stays below the
+    # registered test stage's 50 rows. Noise draws depend only on (seed, item, cell tag, draw),
+    # so the split changes no draw.
     calib["scales"], calib["break_table"], calib["flags"] = {}, {}, []
-    clean_acc = float(cc.mean())
-    if not cc.any():                             # only possible in tests with random weights
-        calib["flags"].append("no clean-correct calibration item: break rates set to 0")
-        corr = np.ones_like(corr); cc = corr[:, 0]
-    r = 1
+    t_grid, clean_acc = 0.0, None
     for j in layers:
+        t = run_stage(runner, cal_items, "gridpos", dict(calib, grid_layers=[j]), P,
+                      os.path.join(out, f"cal_gridpos_j{j}"), log)
+        t_grid += t["seconds"]
+        G = load_stage(os.path.join(out, f"cal_gridpos_j{j}"))
+        corr = G["letters"].argmax(-1) == G["gold"][:, None]
+        cc = corr[:, 0]
+        if clean_acc is None:
+            clean_acc = float(cc.mean())
+        if not cc.any():                         # only possible in tests with random weights
+            if not any(f.startswith("no clean-correct") for f in calib["flags"]):
+                calib["flags"].append("no clean-correct calibration item: break rates set to 0")
+            corr = np.ones_like(corr); cc = corr[:, 0]
+        r = 1
         b = []
         for gi in range(len(grid)):
             b.append(float(1.0 - corr[cc][:, r:r + P["cal_draws"]].mean())); r += P["cal_draws"]
@@ -253,7 +261,7 @@ def calibrate_pos(runner, cal_items, P: dict, out: str, smoke: bool = False, log
         calib["scales"][str(j)] = sc
         calib["break_table"][str(j)] = b
     calib["cal_clean_acc"] = clean_acc
-    calib["cal_seconds"] = t_clean["seconds"] + t_grid["seconds"]
+    calib["cal_seconds"] = t_clean["seconds"] + t_grid
     with open(os.path.join(out, "calib_pos.json"), "w", encoding="utf-8") as f:
         json.dump(calib, f, indent=1)
     log("calib_pos: " + json.dumps({k: calib[k] for k in ("m", "scales", "break_table", "cal_clean_acc", "flags")}))

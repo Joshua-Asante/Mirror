@@ -91,3 +91,17 @@ def test_registered_models_match_the_launcher():
     node = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Assign)
                 and getattr(n.targets[0], "id", "") == "POS_REGISTERED")
     assert tuple(ast.literal_eval(node.value).split(",")) == REGISTERED
+
+
+def test_validity_precedence():
+    from experiments.exp2_pos import invalid_reasons, outcome
+    def res(testable, softmax="SIGNAL", oracle=1.0, blind=0.0, cls="STATE-READING"):
+        r = {"testable": testable, "reports": {"V_fix": {"class": cls}},
+             "checks": {"oracle_margin_mda_cc": oracle, "softmax_verdict": softmax, "blind_row_max_abs_T_diff": blind}}
+        r["invalid_reasons"] = invalid_reasons(r)
+        return outcome(r)
+    assert res(True) == READS
+    assert res(True, softmax="UNDETERMINED") == INVALID          # the prereg requires SIGNAL
+    assert res(False, softmax="UNDETERMINED") == NT              # softmax checked only when testable
+    assert res(False, blind=0.5) == INVALID                      # mechanical checks precede NOT TESTABLE
+    assert res(False, oracle=0.9) == INVALID
