@@ -607,7 +607,7 @@ estimate; no fp32 check was run for OLMo-7B-Base.
 - Approved by Joshua, each to be pre-registered before it runs:
   - addendum 7, the discontinuity test at the flip (done: SMOOTH, pooled);
   - noise at the answer-read position only, with the question clean (reading versus
-    recomputing);
+    recomputing): pre-registered as [addendum 8](../../PREREG_exp2_addendum8.md), not yet run;
   - the Instruct models in their chat templates.
 - Addendum 7 replaces a better-powered version of addendum 6: it uses every draw near the
   flip instead of the 0.7–7% of pairs that matching keeps.

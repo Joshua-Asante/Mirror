@@ -9,7 +9,7 @@ PowerShell, set `$env:PYTHONIOENCODING = "utf-8"` first.
 pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 pip install -r requirements.txt
 python -m scripts.fetch_test_fixtures      # two tokenizers at pinned revisions, a few MB
-python -m pytest -q -rs                    # 54 tests; -rs lists any skips
+python -m pytest -q -rs                    # 71 tests; -rs lists any skips
 ```
 
 Without the fixtures, the tokenizer-dependent tests in `tests/test_exp2.py` skip rather than
@@ -92,6 +92,19 @@ modal run experiments/exp2_modal.py --rdd all          # writes results/exp2/rdd
 python -m experiments.exp2_rdd --from-rows             # recomputes everything from the committed arrays and compares
 python -m experiments.exp2_rdd --write-from-rows       # regenerates rdd.json from those arrays (no Modal)
 python -m experiments.figures rdd                      # figures/rdd_V_fix.png, rdd_IK.png
+```
+
+```bash
+# addendum 8: noise at the answer-read position only, question clean (reading versus recomputing)
+# one GPU per model; Qwen on L4, OLMo-2 on L40S; at most four at once
+modal run --detach experiments/exp2_modal.py --model qwen1.5b-base --stages testpos --spawn
+modal run --detach experiments/exp2_modal.py --model qwen1.5b-instruct --stages testpos --spawn
+modal run --detach experiments/exp2_modal.py --model qwen7b-base --stages testpos --spawn
+modal run --detach experiments/exp2_modal.py --model qwen7b-instruct --stages testpos --spawn
+modal run --detach experiments/exp2_modal.py --model olmo2-7b-base --gpu L40S --stages testpos --spawn
+modal run --detach experiments/exp2_modal.py --model olmo2-7b-instruct --gpu L40S --stages testpos --spawn
+modal run experiments/exp2_modal.py --readpos all      # CPU: results/exp2/readpos.json and <model>/rows_testpos.npz
+python -m experiments.exp2_pos --from-rows             # recomputes everything from the committed arrays and compares
 ```
 
 When each app has stopped (`modal app list`), run its analyses on CPU. Each writes into

@@ -7,6 +7,8 @@
     modal run experiments/exp2_modal.py --observer-pairs qwen7b-instruct:qwen1.5b-instruct   # -> cross_observer_qwen.json
     modal run experiments/exp2_modal.py --pcmatch all                                        # addendum 6 -> pc_matched.json
     modal run experiments/exp2_modal.py --rdd all                                            # addendum 7 -> rdd.json, rows_*.npz
+    modal run --detach experiments/exp2_modal.py --model qwen7b-base --stages testpos --spawn   # addendum 8, GPU
+    modal run experiments/exp2_modal.py --readpos all                                        # addendum 8 -> readpos.json
 
 Stages: download (CPU) -> extract (one L4 GPU, chunked and resumable) -> analyze (CPU).
 Weights, datasets and per-chunk activations live on the Volume `mirror-cache`; only the compact
@@ -181,6 +183,56 @@ def rdd_control(jobs: str, smoke: bool = False):
     return {"result": json.loads(json.dumps(res, default=float)), "rows": rows}
 
 
+# addendum 8: noise at the answer-read position only; all six models, original test items
+POS_REGISTERED = "qwen1.5b-base,qwen1.5b-instruct,qwen7b-base,qwen7b-instruct,olmo2-7b-base,olmo2-7b-instruct"
+
+
+@app.function(image=image, volumes={"/cache": volume}, cpu=4, memory=16384, timeout=3600)
+def pos_control(models: str, item_noise: dict | None = None, smoke: bool = False):
+    """Addendum 8: export the testpos per-row arrays (float32) and evaluate from them.
+    item_noise: {model: the committed v2 V_fix result under ITEM noise}, for side-by-side reporting."""
+    import io
+    import json
+
+    import numpy as np
+
+    from experiments.exp2 import load_stage, plan_for, position_dependent_ids
+    from experiments.exp2_pos import RULE, evaluate, overall, rows_from_stage, summary
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    excluded = position_dependent_ids()
+    res_m, rows, info = {}, {}, {}
+    for m in models.split(","):
+        out, P = _dir(m, smoke, "bfloat16"), plan_for(m, smoke)
+        calib = json.load(open(os.path.join(out, "calib_pos.json"), encoding="utf-8"))
+        Z = rows_from_stage(load_stage(os.path.join(out, "testpos")), excluded, len(calib["layers"]), P["K"])
+        res_m[m] = evaluate(Z, P)
+        res_m[m]["calib_pos"] = {k: calib[k] for k in ("m", "scales", "break_table", "flags", "grid", "cal_clean_acc")}
+        res_m[m]["item_noise_v2"] = (item_noise or {}).get(m)
+        ip = os.path.join(out, "testpos_info.json")
+        info[m] = json.load(open(ip, encoding="utf-8")) if os.path.exists(ip) else None
+        buf = io.BytesIO()
+        np.savez_compressed(buf, **Z)
+        rows[m] = buf.getvalue()
+    res = {"rule": RULE, "models": res_m, "overall": overall(res_m), "summary": summary(res_m),
+           "extract_info": info}
+    return {"result": json.loads(json.dumps(res, default=float)), "rows": rows}
+
+
+def committed_item_noise(models: str) -> dict:
+    """The v2 (corrected) V_fix result under ITEM noise for each model, from git HEAD."""
+    import json
+    import subprocess
+    out = {}
+    for m in models.split(","):
+        try:
+            d = json.loads(subprocess.check_output(["git", "show", f"HEAD:results/exp2/{m}/metrics_v2.json"]).decode("utf-8"))
+            r = d["reports"]["V_fix"]
+            out[m] = {"mda_cc": r["mda_cc"], "mda_cc_delta": r["mda_cc_delta"], "class": r["class"]}
+        except Exception:
+            pass
+    return out
+
+
 def committed_baselines(jobs: str) -> tuple[dict, dict]:
     """The unmatched V_fix MDA_CC for each "model:stage", read from the metrics files committed
     at git HEAD (not from the working tree, and not from the Modal volume)."""
@@ -201,7 +253,7 @@ def committed_baselines(jobs: str) -> tuple[dict, dict]:
 @app.local_entrypoint()
 def main(model: str = "", smoke: bool = False, stages: str = "download,extract,analyze", dtype: str = "bfloat16",
          spawn: bool = False, gpu: str = GPU, observer_pairs: str = "", observer_out: str = "",
-         variant: str = "registered", pcmatch: str = "", rdd: str = ""):
+         variant: str = "registered", pcmatch: str = "", rdd: str = "", readpos: str = ""):
     """Stages: download, extract, tdelta (addendum 4: replay test rows to record disruption at every
     read position), testrep (addendum 5: the test design on fresh items), analyze.
     --variant registered|excl|v2|rep selects the analysis (addenda 4 and 5)."""
@@ -253,6 +305,27 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
             print("wrote results/exp2/rdd.json and results/exp2/<model>/rows_<stage>.npz")
         print(text.encode("ascii", "replace").decode("ascii"))
         return
+    if readpos:  # addendum 8. "all" writes results/exp2/readpos.json and rows_testpos.npz; else only prints
+        import json
+        import subprocess
+        ms = "qwen1.5b-instruct" if readpos == "smoke" else (POS_REGISTERED if readpos == "all" else readpos)
+        out = pos_control.remote(ms, committed_item_noise(ms), readpos == "smoke")
+        res = out["result"]
+        text = res.pop("summary")
+        if readpos == "all":
+            try:
+                res["launch_git_sha"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+            except Exception:
+                pass
+            for m, data in out["rows"].items():
+                os.makedirs(os.path.join("results", "exp2", m), exist_ok=True)
+                with open(os.path.join("results", "exp2", m, "rows_testpos.npz"), "wb") as f:
+                    f.write(data)
+            with open(os.path.join("results", "exp2", "readpos.json"), "w", encoding="utf-8") as f:
+                json.dump(res, f, indent=1)
+            print("wrote results/exp2/readpos.json and results/exp2/<model>/rows_testpos.npz")
+        print(text.encode("ascii", "replace").decode("ascii"))
+        return
     if observer_pairs:
         import json
         name = observer_out or observer_filename(observer_pairs)
@@ -270,7 +343,7 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
     ex = extract.with_options(gpu=gpu, memory=mem * 1024) if gpu != GPU else extract
     if "download" in st:
         print(download.remote(model))
-    gstage = next((g for g in ("testrep", "tdelta", "extract") if g in st), None)
+    gstage = next((g for g in ("testpos", "testrep", "tdelta", "extract") if g in st), None)
     if gstage and spawn:
         call = ex.spawn(model, smoke, dtype, gpu, mem, gstage)
         print(gstage, "spawned:", call.object_id, "- the client can exit now; run --stages analyze when the app stops")
