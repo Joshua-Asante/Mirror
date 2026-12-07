@@ -592,10 +592,12 @@ Break rate is the share of clean-correct draws whose answer breaks, over the six
     comparable.
   - The two Base models that are NOT READ meet the registered BLIND verdict: their 90%
     intervals lie inside 0.47–0.53.
-  - The three Instruct models are not resolved either way. Their point estimates (0.519–0.521)
-    are below the 0.53 a SIGNAL verdict needs, and their 95% intervals exclude 0.5. But the
-    upper ends of those intervals (0.532, 0.537 and 0.534) pass 0.53, so BLIND cannot be given
-    either. A small effect in these three is not ruled out. After matching on disruption
+  - The three Instruct models are not resolved either way.
+    - **Not SIGNAL.** Their point estimates (0.519–0.521) are below the 0.53 a SIGNAL verdict
+      needs, though their 95% intervals exclude 0.5.
+    - **Not BLIND.** BLIND needs the 90% interval inside 0.47–0.53, and its upper ends (0.5303,
+      0.5342 and 0.5317) pass 0.53.
+    - **A small effect is not ruled out.** The 95% intervals reach 0.532, 0.537 and 0.534. After matching on disruption
     (MDA_CC|δ), Qwen-7B Instruct and OLMo-7B Instruct are BLIND and Qwen-1.5B Instruct is
     INDETERMINATE.
 - **The noise acts.**
@@ -623,10 +625,14 @@ Break rate is the share of clean-correct draws whose answer breaks, over the six
     reach higher: 0.583 in OLMo-7B Instruct and 0.564 in OLMo-7B Base, both at quarter depth
     and the lower scale, on 633 and 942 pairs.
   - Matched by depth, the gap to ITEM noise is largest at quarter depth: 0.07–0.18 in all six
-    models. At half depth it is −0.01 to 0.09. At three-quarter depth `V_fix` is near chance
-    under ITEM noise as well (0.47–0.56, often on few pairs), so there is little to compare.
-    So the gap is not an artefact of pooling the deepest cell, where ITEM noise shows no
-    tracking either.
+    models. At half depth it is −0.01 to 0.09.
+  - At three-quarter depth the ITEM-noise values (0.47–0.56) rest on few questions in the 7B
+    models: 19–58 informative questions, against 318–331 at 1.5B. They are not resolved there.
+    OLMo-7B Instruct's 0.558 comes from 430 pairs on 23 questions, with a question-bootstrap
+    95% interval of 0.469–0.636. Qwen-7B Instruct's 0.499 comes from 19 questions,
+    0.419–0.584.
+  - So the deepest layer cannot be compared between the two perturbations. The quarter-depth
+    gap does not depend on it.
 - **Checks.** All registered validity checks of this addendum pass in all six models:
   - `oracle_margin` is exactly 1.0;
   - noise after the last layer leaves every verdict exactly unchanged (max difference 0.0). It

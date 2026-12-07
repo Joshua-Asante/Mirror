@@ -9,7 +9,7 @@ PowerShell, set `$env:PYTHONIOENCODING = "utf-8"` first.
 pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 pip install -r requirements.txt
 python -m scripts.fetch_test_fixtures      # three tokenizers at pinned revisions, a few MB
-python -m pytest -q -rs                    # 96 tests; -rs lists any skips
+python -m pytest -q -rs                    # 102 tests; -rs lists any skips
 ```
 
 Without the fixtures, the tokenizer-dependent tests in `tests/test_exp2.py` skip rather than
@@ -101,11 +101,14 @@ modal run --detach experiments/exp2_modal.py --model qwen1.5b-base --stages test
 modal run --detach experiments/exp2_modal.py --model qwen1.5b-instruct --stages testpos --spawn
 modal run --detach experiments/exp2_modal.py --model qwen7b-base --stages testpos --spawn
 modal run --detach experiments/exp2_modal.py --model qwen7b-instruct --stages testpos --spawn
+# wait until those four apps have stopped (modal app list): at most four GPUs at once
 modal run --detach experiments/exp2_modal.py --model olmo2-7b-base --gpu L40S --stages testpos --spawn
 modal run --detach experiments/exp2_modal.py --model olmo2-7b-instruct --gpu L40S --stages testpos --spawn
 # wait until all six GPU apps have stopped (modal app list). The export refuses a model whose
-# testpos stage has no completion record (testpos_info.json) or whose item ids are not the
-# registered test items, so a run still in progress cannot be exported by mistake.
+# testpos stage has no completion record (testpos_info.json), has a duplicated item, or whose
+# item ids are not the registered test items in results/exp2/items.json, so a run still in
+# progress, or a short sample, cannot be exported by mistake. --from-rows and --write-from-rows
+# check the committed rows against the same manifest.
 modal run experiments/exp2_modal.py --readpos all      # CPU: results/exp2/readpos.json and <model>/rows_testpos.npz
 python -m experiments.exp2_pos --from-rows             # recomputes everything from the committed arrays and compares
 python -m experiments.exp2_pos --write-from-rows       # regenerates readpos.json from those arrays with the current code
@@ -113,7 +116,10 @@ python -m experiments.exp2_pos --write-from-rows       # regenerates readpos.jso
 
 `readpos.json` records `launch_git_sha`, the revision the CPU export ran from. The six GPU runs
 of addendum 8 did not record their own revision. GPU runs launched from now on record it in
-`<stage>_info.json` as `launch_git` (exported in `extract_info.<model>.launch_git`).
+`<stage>_info.json` as `launch_git` (exported in `extract_info.<model>.launch_git`). That names
+the invocation only. A rerun against the same volume reuses existing chunks, so which launch
+produced each chunk is recorded separately, in `<run>/chunk_origins.json` and `chunk_origins` in
+the same record. A reused chunk keeps its launch, or "unknown" if it predates the record.
 
 ```bash
 # addendum 9: the three Instruct models in their own chat templates (the registered extract and v2 analysis)

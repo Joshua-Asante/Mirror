@@ -69,14 +69,22 @@ def extract(model: str, smoke: bool = False, dtype: str = "bfloat16", gpu: str =
     import torch
 
     from experiments.exp2 import run_all
+    from experiments.stage_checks import begin_launch, record_chunk_origins
     os.environ["HF_HUB_OFFLINE"] = "1"
     t0 = time.time()
     out = _dir(model, smoke, dtype)
+    sha = (launch_git or {}).get("sha")
+    tag = None if not sha else sha + ("+dirty" if (launch_git or {}).get("code_dirty") else "")
+    before = begin_launch(out, tag)
+    volume.commit()
     run_all(model, out, smoke, device="cuda", dtype=dtype, stages=(stage,), after_chunk=volume.commit)
     info_name = "extract_info.json" if stage == "extract" else f"{stage}_info.json"
     info = json.load(open(os.path.join(out, info_name), encoding="utf-8"))
     hours = (time.time() - t0) / 3600
-    info["launch_git"] = launch_git   # the launching checkout's revision (None for runs before this field)
+    # launch_git: this invocation's checkout. It did not necessarily produce every row: chunks
+    # that already existed were reused, so their origin is recorded per chunk.
+    info["launch_git"] = launch_git
+    info["chunk_origins"] = record_chunk_origins(out, before, tag)
     info["modal"] = {"gpu": gpu, "gpu_name": torch.cuda.get_device_name(0), "torch": str(torch.__version__),
                      "this_invocation_hours": hours,
                      "this_invocation_est_usd": hours * (RATE_PER_HOUR[gpu] + 2 * RATE_PER_HOUR["cpu_core"] + mem_gib * RATE_PER_HOUR["gib"]),
@@ -190,7 +198,7 @@ POS_REGISTERED = "qwen1.5b-base,qwen1.5b-instruct,qwen7b-base,qwen7b-instruct,ol
 
 
 @app.function(image=image, volumes={"/cache": volume}, cpu=4, memory=16384, timeout=3600)
-def pos_control(models: str, item_noise: dict | None = None, smoke: bool = False):
+def pos_control(models: str, item_noise: dict | None = None, smoke: bool = False, expected_ids: dict | None = None):
     """Addendum 8: export the testpos per-row arrays (float32) and evaluate from them.
     item_noise: {model: the committed v2 V_fix result under ITEM noise}, for side-by-side reporting."""
     import io
@@ -200,13 +208,14 @@ def pos_control(models: str, item_noise: dict | None = None, smoke: bool = False
 
     from experiments.exp2 import load_stage, plan_for, position_dependent_ids
     from experiments.exp2_pos import RULE, evaluate, overall, rows_from_stage, summary
+    from experiments.stage_checks import require_complete
     os.environ["HF_HUB_OFFLINE"] = "1"
     excluded = position_dependent_ids()
     res_m, rows, info = {}, {}, {}
     for m in models.split(","):
         out, P = _dir(m, smoke, "bfloat16"), plan_for(m, smoke)
         calib = json.load(open(os.path.join(out, "calib_pos.json"), encoding="utf-8"))
-        _require_complete(out, "testpos")
+        require_complete(out, "testpos", (expected_ids or {}).get(m) if not smoke else None)
         Z = rows_from_stage(load_stage(os.path.join(out, "testpos")), excluded, len(calib["layers"]), P["K"])
         res_m[m] = evaluate(Z, P)
         res_m[m]["calib_pos"] = {k: calib[k] for k in ("m", "scales", "break_table", "flags", "grid", "cal_clean_acc")}
@@ -221,28 +230,15 @@ def pos_control(models: str, item_noise: dict | None = None, smoke: bool = False
     return {"result": json.loads(json.dumps(res, default=float)), "rows": rows}
 
 
-def _stage_ids(d: str):
-    import glob
-
-    import numpy as np
-    files = sorted(glob.glob(os.path.join(d, "chunk_*.npz")))
-    return np.concatenate([np.load(f)["ids"] for f in files]).astype(str) if files else np.array([], dtype=str)
-
-
-def _require_complete(out: str, stage: str):
-    """Refuse to export a stage that is still running or was cut short: its completion record
-    (<stage>_info.json, written only after the last chunk) must exist, and its item ids must be
-    exactly the registered test stage's, in order."""
+def registered_test_ids(models: str) -> dict:
+    """Each model's registered test item ids, in order, from the committed results/exp2/items.json
+    (read on the launching machine; the remote image has no results/)."""
     import json
-    ip = os.path.join(out, f"{stage}_info.json")
-    if not os.path.exists(ip):
-        raise RuntimeError(f"{out}: {stage} has no completion record ({stage}_info.json); wait for the GPU job to finish")
-    n = json.load(open(ip, encoding="utf-8")).get("n_test")
-    got, ref = _stage_ids(os.path.join(out, stage)), _stage_ids(os.path.join(out, "test"))
-    if n is not None and len(got) != n:
-        raise RuntimeError(f"{out}: {stage} has {len(got)} items, its completion record says {n}")
-    if len(ref) and (len(got) != len(ref) or (got != ref).any()):
-        raise RuntimeError(f"{out}: {stage} item ids are not the registered test items ({len(got)} vs {len(ref)})")
+
+    from experiments.exp2 import plan_for
+    from experiments.stage_checks import expected_test_ids
+    man = json.load(open(os.path.join("results", "exp2", "items.json"), encoding="utf-8"))
+    return {m: expected_test_ids(m, man, plan_for(m, False)["n_test"]) for m in models.split(",")}
 
 
 def _git_state() -> dict:
@@ -347,7 +343,8 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
         import json
         import subprocess
         ms = "qwen1.5b-instruct" if readpos == "smoke" else (POS_REGISTERED if readpos == "all" else readpos)
-        out = pos_control.remote(ms, committed_item_noise(ms), readpos == "smoke")
+        out = pos_control.remote(ms, committed_item_noise(ms), readpos == "smoke",
+                                 None if readpos == "smoke" else registered_test_ids(ms))
         res = out["result"]
         text = res.pop("summary")
         if readpos == "all":

@@ -1,5 +1,9 @@
-"""Guards for the addendum-8 analysis (experiments/exp2_pos.py), on synthetic data only."""
+"""Guards for the addendum-8 analysis (experiments/exp2_pos.py): synthetic data, plus checks on
+copies of the committed rows where those are present."""
+import os
+
 import numpy as np
+import pytest
 
 from experiments.exp2 import PLAN_7B
 from experiments.exp2_pos import INVALID, NOT_READ, NT, OVERALL_INCON, READS, evaluate, overall
@@ -121,6 +125,9 @@ def test_overall_excludes_invalid_models():
     assert abs(o["mean_V_fix_mda_cc"] - 0.6) < 1e-12              # INVALID and NOT TESTABLE are not in the mean
 
 
+# every V_fix pair ties, so the descriptive discontinuity bootstrap has nothing to resample: an
+# expected all-NaN quantile, not a failure
+@pytest.mark.filterwarnings("ignore:All-NaN slice encountered")
 def test_all_ties_are_flagged_unmeasurable():
     """Registered check 4: a report tied in more than 5% of comparisons is unmeasurable, not blind.
     Giving every draw its question's clean T_X ties every V_fix pair."""
@@ -151,3 +158,58 @@ def test_evaluate_mirrors_v2_fields_and_precision():
     assert lsm.dtype == np.float32
     corr = L.argmax(-1) == Z["gold"][:, None]
     assert r["reports"]["softmax"]["clean_auroc"] == float(auroc(lsm.max(-1)[:, 0], corr[:, 0]))
+
+
+REAL = os.path.join("results", "exp2")
+needs_rows = pytest.mark.skipif(not os.path.exists(os.path.join(REAL, "qwen7b-instruct", "rows_testpos.npz")),
+                                reason="committed addendum-8 rows not present")
+
+
+@needs_rows
+def test_check_items_rejects_short_duplicated_or_swapped_samples():
+    import json
+    from experiments.exp2 import plan_for
+    from experiments.exp2_pos import check_items
+    man = json.load(open(os.path.join(REAL, "items.json"), encoding="utf-8"))
+    m = "qwen7b-instruct"
+    Z = dict(np.load(os.path.join(REAL, m, "rows_testpos.npz")))
+    n = plan_for(m, False)["n_test"]
+    check_items(m, Z, man, n)                                               # the committed rows pass
+    cut = lambda k: {kk: (v[:k] if getattr(v, "ndim", 0) and len(v) == len(Z["ids"]) else v) for kk, v in Z.items()}
+    for bad in (cut(575),                                                   # the review's case: 25 items short
+                dict(Z, ids=np.concatenate([Z["ids"][:-1], Z["ids"][:1]])),
+                dict(Z, ids=Z["ids"][::-1].copy())):
+        with pytest.raises(ValueError):
+            check_items(m, bad, man, n)
+    with pytest.raises(ValueError, match="flags"):
+        check_items(m, dict(Z, position_dependent=~Z["position_dependent"]), man, n)
+
+
+@needs_rows
+def test_regeneration_rejects_bad_inputs_before_writing(tmp_path):
+    """On a copy: a saved comparison field that disagrees with its source, or a shortened sample,
+    stops write_from_rows before readpos.json is replaced, and verify reports it."""
+    import json
+    import shutil
+    from experiments.exp2_pos import REGISTERED, verify, write_from_rows
+    root = str(tmp_path)
+    for f in ("readpos.json", "items.json"):
+        shutil.copy(os.path.join(REAL, f), root)
+    for m in REGISTERED:
+        os.makedirs(os.path.join(root, m))
+        for f in ("rows_testpos.npz", "metrics_v2.json"):
+            shutil.copy(os.path.join(REAL, m, f), os.path.join(root, m))
+    d = json.load(open(os.path.join(root, "readpos.json")))
+    d["models"]["qwen7b-instruct"]["item_noise_v2"]["mda_cc"]["mda"] = 0.99
+    json.dump(d, open(os.path.join(root, "readpos.json"), "w"))
+    before = open(os.path.join(root, "readpos.json")).read()
+    with pytest.raises(ValueError, match="differs from its source"):
+        write_from_rows(root)
+    assert open(os.path.join(root, "readpos.json")).read() == before
+    shutil.copy(os.path.join(REAL, "readpos.json"), root)
+    p = os.path.join(root, "qwen7b-instruct", "rows_testpos.npz")
+    Z = dict(np.load(p))
+    np.savez_compressed(p, **{k: (v[:575] if getattr(v, "ndim", 0) and len(v) == 600 else v) for k, v in Z.items()})
+    with pytest.raises(ValueError, match="registered test items"):
+        write_from_rows(root)
+    assert any("registered test items" in x for x in verify(root))
