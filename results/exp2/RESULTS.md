@@ -570,7 +570,7 @@ three are INDETERMINATE.
 | Model | Outcome | `V_fix` MDA_CC [95%] | `V_fix` MDA_CC\|δ | `V_fix`, ITEM noise (v2) | `V_cons` MDA_CC | Softmax MDA_CC | Break rate |
 |---|---|---|---|---|---|---|---|
 | Qwen-1.5B Base | NOT TESTABLE (fails G2) | 0.510 [0.499, 0.522] | 0.510 | 0.571 | 0.587 | 0.667 | 0.23 |
-| Qwen-1.5B Instruct | INDETERMINATE | 0.520 [0.507, 0.532] | 0.523 | 0.574 | 0.644 | 0.690 | 0.23 |
+| Qwen-1.5B Instruct | INDETERMINATE | 0.520 [0.507, 0.532] | 0.523 | 0.574 | 0.644 | 0.690 | 0.22 |
 | Qwen-7B Base | NOT READ | 0.490 [0.475, 0.505] | 0.501 | 0.620 | 0.786 | 0.677 | 0.19 |
 | Qwen-7B Instruct | INDETERMINATE | 0.521 [0.505, 0.537] | 0.492 | 0.628 | 0.862 | 0.711 | 0.20 |
 | OLMo-7B Base | NOT READ | 0.491 [0.475, 0.506] | 0.488 | 0.549 | 0.712 | 0.681 | 0.19 |

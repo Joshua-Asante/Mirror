@@ -292,6 +292,10 @@ def write_from_rows(root: str = os.path.join("results", "exp2")) -> dict:
     except Exception:
         pass
     d["reanalysis"] = ra
+    if "launch_git_sha" in d:
+        gpu = all((v or {}).get("launch_git") for v in (d.get("extract_info") or {}).values())
+        d["launch_git_sha_is"] = ("the revision of the CPU export (--readpos all), not of the GPU runs; "
+                                  + ("those are in extract_info.<model>.launch_git" if gpu else "the GPU runs did not record theirs"))
     with open(path, "w", encoding="utf-8") as f:
         json.dump(d, f, indent=1)
     return d
