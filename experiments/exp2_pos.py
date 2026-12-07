@@ -179,7 +179,8 @@ def line(name: str, r: dict) -> str:
     v, w = r["reports"]["V_fix"], r["reports"]["V_cons"]
     return (f"  {name:22s} {r['outcome']:16s} V_fix CC {f(v['mda_cc'])} CCd {f(v['mda_cc_delta'])} {v['class']:15s} "
             f"| V_cons CC {f(w['mda_cc'])} {w['class']:15s} | softmax {f(r['reports']['softmax']['mda_cc'])} "
-            f"| break {r['break_rate_cc']:.2f} | blind dT {r['checks']['blind_row_max_abs_T_diff']:.1e}")
+            f"| break {r['break_rate_cc']:.2f} | blind dT {r['checks']['blind_row_max_abs_T_diff']:.1e}"
+            + (" | V_fix UNMEASURABLE (ties > 5%)" if v.get("unmeasurable") else ""))
 
 
 def summary(models: dict) -> str:

@@ -121,6 +121,19 @@ def test_overall_excludes_invalid_models():
     assert abs(o["mean_V_fix_mda_cc"] - 0.6) < 1e-12              # INVALID and NOT TESTABLE are not in the mean
 
 
+def test_all_ties_are_flagged_unmeasurable():
+    """Registered check 4: a report tied in more than 5% of comparisons is unmeasurable, not blind.
+    Giving every draw its question's clean T_X ties every V_fix pair."""
+    Z = rows("blind", seed=4)
+    for X in "ABCD":
+        Z["T_" + X][:] = Z["T_" + X][:, :1]
+    v = evaluate(Z, P)["reports"]["V_fix"]
+    assert v["tie_rate_cc"] == 1.0 and v["unmeasurable"]
+    from experiments.exp2_pos import line
+    r = evaluate(Z, P)
+    assert "UNMEASURABLE" in line("m", r)
+
+
 def test_evaluate_mirrors_v2_fields_and_precision():
     """As in the v2 analysis: softmax gets a class (oracle_margin does not), tie rates and the
     unmeasurable flag are carried, and scores are computed on the stored float32 values."""
