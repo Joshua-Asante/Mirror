@@ -812,7 +812,7 @@ GitHub timeline.
 | Addendum 9 (pre-registration and code) | `2c8240b` | 04:48 (2026-12-07) |
 | Addendum 9 revision before any data | `ff6c018`, `bc450a0` | 04:56 and 04:58 (2026-12-07) |
 | Addendum 9 GPU runs launched (three chat-format extracts), from `bc450a0`; they do not record their launching revision | — | 05:04 (2026-12-07) |
-| Addendum 9 revision 2 (after the review; written after the GPU runs started, before any of their outputs were seen) | this branch, after `6a8ab1f` | 2026-12-07 |
+| Addendum 9 revision 2 (after the review; written after the GPU runs started, before any of their outputs were seen) | `12f0990` | 2026-12-07 |
 
 Output commits `47a019c`, `9ff459a`, `ed908e1`, `0425ac1`, `e9e19c8` and `8077837` were made
 on the launching branch `claude/modal-local-setup-7cab4a` and copied here. Their files are
