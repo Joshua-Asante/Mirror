@@ -6478,8 +6478,8 @@
  "launch_git_sha": "ad2329fc76402c513a6ca1fa8c7396886ac6f44b",
  "reanalysis": {
   "command": "python -m experiments.exp2_pos --write-from-rows",
-  "analysis_source_sha256": "3ca0fa096a366824430b961164289200559f4b37466fe9fd678bf31608d95cbc",
-  "git_sha": "2b587057dd590f3dc75e4a43054600021d1b12eb",
+  "analysis_source_sha256": "14fdc8fa937ef5b69387e7642569c8e2c5df679069a46ace7eb003c4e8d4ec44",
+  "git_sha": "09f843a61f968afb90535cb75c1f614d7831a6f6",
   "code_matches_git_sha": true
  },
  "launch_git_sha_is": "the revision of the CPU export (--readpos all), not of the GPU runs; the GPU runs did not record theirs"
