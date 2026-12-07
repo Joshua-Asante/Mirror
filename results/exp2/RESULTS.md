@@ -4,8 +4,8 @@
 review by Codex, OpenAI), with decisions and approvals by Joshua Asante. No human outside the
 project has reviewed it. Details are under "How this was made" at the end.
 
-**Status.** All runs are complete, including the addendum-5 replication and the addendum-6
-control analysis. This document reports the corrected analysis (`v2`, addendum 4)
+**Status.** All runs are complete, including the addendum-5 replication, the addendum-6 and
+addendum-7 control analyses and the addendum-8 test of reading versus recomputing. This document reports the corrected analysis (`v2`, addendum 4)
 as primary and keeps every registered verdict on record beside it. Nothing here has been
 reviewed by anyone outside the project except the code review of PR #4.
 
@@ -24,6 +24,10 @@ reviewed by anyone outside the project except the code review of PR #4.
 - [Addendum 7](../../PREREG_exp2_addendum7.md): the same question as a discontinuity test at
   the flip, using every draw near it. Outcome: SMOOTH, pooled over five models (mean ρ +0.00,
   90% interval −0.14 to +0.12). Only one model is SMOOTH on its own; four are INDETERMINATE.
+- [Addendum 8](../../PREREG_exp2_addendum8.md): does `V_fix` read the state where the answer
+  was computed, or recompute it from the question? Noise only at the answer-read position, the
+  question clean. Outcome: INCONCLUSIVE. No model READS; two are NOT READ and three are
+  INDETERMINATE, with `V_fix` within about 0.02 of chance in every model.
 
 **Models.** Qwen2.5-1.5B and Qwen2.5-7B (Base and Instruct) are the registered models.
 OLMo-2-1124-7B (Base and Instruct) is a pre-registered follow-up.
@@ -89,8 +93,12 @@ found it BLIND: 0.517, 95% interval [0.501, 0.533], with DM 0.497. On the same f
    - It stays above chance on pairs matched for disruption at its own read position (0.53–0.60,
      every 95% interval above 0.5).
    - `V_fix` sees both the perturbed question and the position where the answer distribution
-     was computed. It may read that state or recompute from the question; this design cannot
-     separate the two.
+     was computed. Addendum 8 perturbed only that position, with the question clean. `V_fix`
+     then tracked the break barely or not at all (0.49–0.52; no model READS, two NOT READ, three
+     INDETERMINATE; outcome INCONCLUSIVE). So there is no evidence that it reads the
+     answer-time state; it may recompute from the question, or read the position below the
+     noised layer (see "Does the fixed-letter check read the answer-time state, or recompute
+     it?").
    - Whether it registers the flip itself, or is a graded readout of how the displayed letter
      stands in the perturbed answer distribution (its probability or its margin), is
      unresolved. A pre-registered test of this (addendum 6) came out INCONCLUSIVE: no model met
@@ -526,6 +534,118 @@ No verdict in this table changed with the amendment.
 - **Cost:** CPU only, about $0.10 including a smoke run and a test-suite run (estimated: not yet
   in Modal's billing report).
 
+## Does the fixed-letter check read the answer-time state, or recompute it? (addendum 8)
+
+Pre-registered in [addendum 8](../../PREREG_exp2_addendum8.md), revised before any data in
+response to review, and run on all six models.
+
+**The question.** Under the registered ITEM noise, `V_fix` sees two things:
+- the perturbed question;
+- the position where the answer distribution was computed.
+
+It may read the state at that position, or recompute the answer from the perturbed question.
+This test separates the two:
+- **The question stays clean.**
+- **Noise goes only on the answer-read position.** Gaussian noise is added to the output of one
+  layer j at the ":" where the answer letters are read, in every letter branch.
+- **What recomputation would predict.** Recomputing from the clean question gives the clean
+  answer. So a recomputing check has no reason to track the break.
+- **Where the noise can reach.** Later tokens see the noise only through that position's keys
+  and values at layers above j. So the test concerns the state above layer j.
+- **What is unchanged.** Cells, metrics and classes are the registered ones, with the noise
+  scales recalibrated at the new position to the same break-rate targets.
+
+**Rule, fixed in advance.** Each model's outcome comes from `V_fix`'s class:
+- STATE-READING → READS;
+- BLIND → NOT READ;
+- DISRUPTION-ONLY, INDETERMINATE or UNDETERMINED as named.
+
+Overall: READS or NOT READ needs at least three agreeing testable models and none opposed;
+otherwise INCONCLUSIVE.
+
+**Outcome: INCONCLUSIVE.** None of the five testable models is READS. Two are NOT READ and
+three are INDETERMINATE.
+
+| Model | Outcome | `V_fix` MDA_CC [95%] | `V_fix` MDA_CC\|δ | `V_fix`, ITEM noise (v2) | `V_cons` MDA_CC | Softmax MDA_CC | Break rate |
+|---|---|---|---|---|---|---|---|
+| Qwen-1.5B Base | NOT TESTABLE (fails G2) | 0.510 [0.499, 0.522] | 0.510 | 0.571 | 0.587 | 0.667 | 0.23 |
+| Qwen-1.5B Instruct | INDETERMINATE | 0.520 [0.507, 0.532] | 0.523 | 0.574 | 0.644 | 0.690 | 0.23 |
+| Qwen-7B Base | NOT READ | 0.490 [0.475, 0.505] | 0.501 | 0.620 | 0.786 | 0.677 | 0.19 |
+| Qwen-7B Instruct | INDETERMINATE | 0.521 [0.505, 0.537] | 0.492 | 0.628 | 0.862 | 0.711 | 0.20 |
+| OLMo-7B Base | NOT READ | 0.491 [0.475, 0.506] | 0.488 | 0.549 | 0.712 | 0.681 | 0.19 |
+| OLMo-7B Instruct | INDETERMINATE | 0.519 [0.502, 0.534] | 0.508 | 0.592 | 0.793 | 0.701 | 0.18 |
+
+Break rate is the share of clean-correct draws whose answer breaks, over the six test cells.
+
+- **`V_fix` sits near chance under this noise.**
+  - In every model it is within about 0.02 of 0.5 (mean 0.508 over the five testable models).
+    Under ITEM noise it was 0.55–0.63.
+  - The three Instruct models have 95% intervals just above 0.5 but below the registered bar,
+    so they are INDETERMINATE. After matching on disruption, two of the three are BLIND.
+- **The noise acts.**
+  - It breaks 18–23% of clean-correct draws.
+  - Softmax, read at the perturbed position, is SIGNAL in all six (0.67–0.71).
+  - The model judging its own new letter (`V_cons`) is STATE-READING in all six (0.59–0.86).
+- **By depth** (descriptive; no interval is computed per layer). `V_fix`'s MDA_CC at quarter,
+  half and three-quarter depth, both scales pooled:
+
+  | Model | ¼ depth | ½ depth | ¾ depth |
+  |---|---|---|---|
+  | Qwen-1.5B Base | 0.524 | 0.518 | 0.490 |
+  | Qwen-1.5B Instruct | 0.537 | 0.527 | 0.496 |
+  | Qwen-7B Base | 0.490 | 0.524 | 0.467 |
+  | Qwen-7B Instruct | 0.519 | 0.540 | 0.510 |
+  | OLMo-7B Base | 0.525 | 0.480 | 0.479 |
+  | OLMo-7B Instruct | 0.530 | 0.544 | 0.495 |
+
+  - At three-quarter depth `V_fix` is at or below 0.51 in every model.
+  - Any positive tracking sits at the two shallower layers and is at most 0.54. Those are the
+    cells where the noisy state is visible to the verdict tokens through the most layers.
+- **Checks.** All validity checks pass in all six models:
+  - `oracle_margin` is exactly 1.0;
+  - noise after the last layer changes the letters on every item and leaves every verdict
+    exactly unchanged (max difference 0.0);
+  - there are no calibration flags.
+- **Clean rows.** The run computes the clean question once at batch size 1, where the
+  registered run batched it. Against the registered clean rows, the clean top letter agrees
+  on 98.7–99.7% of questions; mean |ΔT_X| is 0.01–0.08 log-odds (bf16 differences). Gate G2
+  uses this run's own clean rows.
+- **Reported, not in the rule.**
+  - **`V_cons` is expected to be SIGNAL here.** A broken draw shows a wrong letter next to a
+    clean question, so letter checking alone predicts it. It is SIGNAL in all six. MDA_DM is
+    SIGNAL in five and INDETERMINATE in OLMo-7B Base.
+  - **The addendum-7 discontinuity test is not informative for `V_fix` on these rows.** Its
+    intact-minus-broken gap is near zero, so ρ divides by almost nothing (values from −9.6 to
+    +6.5; UNDETERMINED in three models).
+  - `V_cons` steps at the flip in all six (ρ 0.56–0.91).
+
+**What this changes in the reading.**
+- **No evidence that `V_fix` reads the answer-time state.** It does not use what noise at
+  these layers changes at the answer position: two models are BLIND, and three are near chance
+  but not resolved.
+- **What NOT READ cannot show** (as amended before any data):
+  - The noise reaches the verdict only above layer j. A check that reads the answer position at
+    layer j or below would see the clean state and also look NOT READ.
+  - So this does not show that the tracking under ITEM noise came from recomputing from the
+    perturbed question. That is one possibility; reading the position at shallower layers is
+    another.
+  - Against the second, the quarter-depth cell, where the noise is visible through three
+    quarters of the layers, gives at most 0.54.
+- **For any write-up.**
+  - Say that when only the model's answer position is perturbed and the question is left
+    clean, the "after" check barely tracks whether the answer broke (within about 0.02 of
+    chance), while it tracks it at 0.55–0.63 when the question is perturbed. The registered
+    outcome is INCONCLUSIVE, with no model READS.
+  - The most direct reading is that the check's tracking depends mainly on the question, not
+    on the state where the answer was computed. But the design cannot rule out reading that
+    state below the noised layer.
+- **My registered expectations were:**
+  - READS, 50%; INCONCLUSIVE, 25%; NOT READ, 15%; DISRUPTION-ONLY in most models, 10%;
+  - `V_cons` SIGNAL in every testable model, 85%. It was SIGNAL in all six.
+- **Cost:** about $1.80 for the six GPU runs (Modal's per-invocation estimate: Qwen on L4,
+  8–22 minutes each; OLMo on L40S, about 9 minutes each), plus a GPU smoke run and CPU
+  analysis and test runs.
+
 ## Cross-model input-only observer
 
 The registered input-only observer (logistic regression on mean token embeddings) was weak.
@@ -594,9 +714,11 @@ estimate; no fp32 check was run for OLMo-7B-Base.
   - Addendum 7 asked it as a discontinuity test at the flip. Pooled over five models the
     outcome is SMOOTH; individually only one model is SMOOTH and four are INDETERMINATE.
 - **Reading versus recomputing.** `V_fix` sees both the perturbed question and the position
-  where the answer distribution was computed. It may read that state or recompute from the
-  question; this design cannot separate the two. Noise at that position alone, with the
-  question clean, would.
+  where the answer distribution was computed. Addendum 8 put noise at that position alone,
+  with the question clean, and `V_fix` barely tracked the break (outcome INCONCLUSIVE; no
+  model READS). That noise reaches later tokens only above the noised layer. So reading the
+  position at shallower layers is not ruled out, and recomputation from the question is not
+  shown directly.
 - **Analysis choices after seeing data.** Addenda 2–4 were written after some results; each says
   what had been seen. Addendum 6's validity checks were tightened after its first run, in a
   dated amendment; no threshold or rule changed and no number moved. The `v2` analysis corrects two errors found in review; the registered
@@ -607,7 +729,8 @@ estimate; no fp32 check was run for OLMo-7B-Base.
 - Approved by Joshua, each to be pre-registered before it runs:
   - addendum 7, the discontinuity test at the flip (done: SMOOTH, pooled);
   - noise at the answer-read position only, with the question clean (reading versus
-    recomputing): pre-registered as [addendum 8](../../PREREG_exp2_addendum8.md), not yet run;
+    recomputing): [addendum 8](../../PREREG_exp2_addendum8.md), done: INCONCLUSIVE, no model
+    READS;
   - the Instruct models in their chat templates.
 - Addendum 7 replaces a better-powered version of addendum 6: it uses every draw near the
   flip instead of the 0.7–7% of pairs that matching keeps.
@@ -639,6 +762,12 @@ GitHub timeline.
 | Addendum 6 review amendments (code, dated amendment) | `5c8da7f` | 00:02 (2026-12-06) |
 | Addendum 6 outputs, regenerated | `eaec540` | 00:08 (2026-12-06) |
 | Addendum 6 field rename after the second review, and its regenerated output | `08a11f5`, `cc19130` | 00:21 and 00:25 (2026-12-06) |
+| Addendum 7 (pre-registration and code) | `2c286d5` | 01:51 (2026-12-06) |
+| Addendum 7 outputs | `8999790` | 01:56 (2026-12-06) |
+| Addendum 7 review amendments, regenerated output | `291e62a`, `b855490`, `d0b5f9e` | 02:09 and 04:01 (2026-12-06) |
+| Addendum 8 (pre-registration and code) | `ed36f74` | 03:40 (2026-12-07) |
+| Addendum 8 revision before any data | `ad2329f` | 03:50 (2026-12-07) |
+| Addendum 8 outputs | `e9b4343` | 04:36 (2026-12-07) |
 
 Output commits `47a019c`, `9ff459a`, `ed908e1`, `0425ac1`, `e9e19c8` and `8077837` were made
 on the launching branch `claude/modal-local-setup-7cab4a` and copied here. Their files are
@@ -654,7 +783,8 @@ identical to the ones in this branch.
 | Addendum 5: replication, 2 × 1,000 fresh questions; CPU test runs | L40S, CPU | $2.17 |
 | Addendum 6: three CPU analyses, a smoke check and three test-suite runs | CPU | about $0.30, estimated: not yet in Modal's billing report when this was written |
 | Addendum 7: one CPU analysis, a smoke check and a test-suite run | CPU | about $0.10, estimated |
-| **Total** | | **about $15.25**, covered by free credit. Joshua raised the ceiling from $17 to $100 on 2026-12-06 for the approved follow-up tests |
+| Addendum 8: six GPU runs, a GPU smoke run, CPU analysis and test-suite runs | L4, L40S, CPU | about $2.10, estimated ($1.79 for the six runs, from Modal's per-invocation estimate) |
+| **Total** | | **about $17.35**, covered by free credit. Joshua raised the ceiling from $17 to $100 on 2026-12-06 for the approved follow-up tests |
 
 ## Reproduce
 

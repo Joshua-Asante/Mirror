@@ -59,6 +59,18 @@ separate judgement, made with the position where that distribution was computed 
 on the residual stream at the report position were blind (0.49–0.52), including probes trained
 on noisy examples and with a within-question ranking loss.
 
+**Does the "after" check read the state where the answer was computed?** Under question noise
+it sees both the perturbed question and the position where the answer was computed, so it
+could read that state or simply re-solve the question. In a pre-registered follow-up we left
+the question clean and perturbed only the answer position.
+- **Result.** The noise broke 18–23% of answers, but the check barely tracked which ones:
+  within about 0.02 of chance in every model, against 0.55–0.63 under question noise.
+- **Registered outcome:** inconclusive. No model met the bar for reading; two were blind and
+  three were near chance but unresolved.
+- **The catch.** The noise reaches later tokens only above the layer where it is added. So
+  this does not rule out reading that position at shallower layers. The most direct reading
+  is that the check depends mainly on the question.
+
 ![Matched-draw AUROC by report](https://github.com/Joshua-Asante/Mirror/raw/exp2-v1/results/exp2/figures/mda_by_report_v2.png)
 
 ## Secondary finding: self-checking is mostly letter checking
@@ -100,11 +112,11 @@ training; Kadavath et al. (2022), whose P(IK) and P(True) prompts we adapted.
 ## Data, code, pre-registrations
 
 Everything is at [github.com/Joshua-Asante/Mirror](https://github.com/Joshua-Asante/Mirror):
-- the pre-registrations and five addenda, each committed before the runs it governs;
+- the pre-registration and eight addenda, each committed before the runs it governs;
 - every per-question output and scorecard, which regenerate byte-for-byte;
 - the code review and its corrections, and the failed predictions.
 
-GPU cost: $14.85 on Modal.
+Compute cost: about $17 on Modal.
 
 Feedback I'd most like:
 1. Is there a better control than ours for "reads correctness" vs "reacts to disruption"?
