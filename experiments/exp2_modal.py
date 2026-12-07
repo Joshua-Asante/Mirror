@@ -6,6 +6,7 @@
     modal run experiments/exp2_modal.py --model qwen7b-instruct --dtype float32 --gpu L40S   # 7B fp32 (addendum 3)
     modal run experiments/exp2_modal.py --observer-pairs qwen7b-instruct:qwen1.5b-instruct   # -> cross_observer_qwen.json
     modal run experiments/exp2_modal.py --pcmatch all                                        # addendum 6 -> pc_matched.json
+    modal run experiments/exp2_modal.py --rdd all                                            # addendum 7 -> rdd.json, rows_*.npz
 
 Stages: download (CPU) -> extract (one L4 GPU, chunked and resumable) -> analyze (CPU).
 Weights, datasets and per-chunk activations live on the Volume `mirror-cache`; only the compact
@@ -147,6 +148,39 @@ def pc_control(jobs: str, baselines: dict | None = None, smoke: bool = False):
     return json.loads(json.dumps(res, default=float))
 
 
+# addendum 7: the same (model, stage) sets as addendum 6
+RDD_REGISTERED = PC_REGISTERED
+
+
+@app.function(image=image, volumes={"/cache": volume}, cpu=4, memory=16384, timeout=3600)
+def rdd_control(jobs: str, smoke: bool = False):
+    """Addendum 7: the discontinuity test at the flip. For each "model:stage", exports the compact
+    per-row arrays (float32) and evaluates from exactly those arrays, so the git-side recomputation
+    (python -m experiments.exp2_rdd --from-rows) starts from the same numbers."""
+    import io
+    import json
+
+    import numpy as np
+
+    from experiments.exp2 import load_stage, plan_for, position_dependent_ids
+    from experiments.exp2_rdd import assemble, evaluate_rows, rows_from_stage, set_seed, summary
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    excluded = position_dependent_ids()
+    models, arrays, rows = {}, {}, {}
+    for m, s in (tuple(j.split(":")) for j in jobs.split(",")):
+        out, P = _dir(m, smoke, "bfloat16"), plan_for(m, smoke)
+        calib = json.load(open(os.path.join(out, "calib.json"), encoding="utf-8"))
+        Z = rows_from_stage(load_stage(os.path.join(out, s)), excluded, len(calib["layers"]), P["K"])
+        models[f"{m}|{s}"] = evaluate_rows(Z, P, set_seed(f"{m}|{s}"))
+        arrays[f"{m}|{s}"] = Z
+        buf = io.BytesIO()
+        np.savez_compressed(buf, **Z)
+        rows[f"{m}|{s}"] = buf.getvalue()
+    res = assemble(models, arrays)
+    res.update({"jobs": jobs, "summary": summary(models)})
+    return {"result": json.loads(json.dumps(res, default=float)), "rows": rows}
+
+
 def committed_baselines(jobs: str) -> tuple[dict, dict]:
     """The unmatched V_fix MDA_CC for each "model:stage", read from the metrics files committed
     at git HEAD (not from the working tree, and not from the Modal volume)."""
@@ -167,7 +201,7 @@ def committed_baselines(jobs: str) -> tuple[dict, dict]:
 @app.local_entrypoint()
 def main(model: str = "", smoke: bool = False, stages: str = "download,extract,analyze", dtype: str = "bfloat16",
          spawn: bool = False, gpu: str = GPU, observer_pairs: str = "", observer_out: str = "",
-         variant: str = "registered", pcmatch: str = ""):
+         variant: str = "registered", pcmatch: str = "", rdd: str = ""):
     """Stages: download, extract, tdelta (addendum 4: replay test rows to record disruption at every
     read position), testrep (addendum 5: the test design on fresh items), analyze.
     --variant registered|excl|v2|rep selects the analysis (addenda 4 and 5)."""
@@ -195,6 +229,28 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
             with open(os.path.join("results", "exp2", "pc_matched.json"), "w", encoding="utf-8") as f:
                 json.dump(res, f, indent=1)
             print("wrote results/exp2/pc_matched.json")
+        print(text.encode("ascii", "replace").decode("ascii"))
+        return
+    if rdd:  # addendum 7. "all" writes results/exp2/rdd.json and the per-row arrays; anything else only prints
+        import json
+        import subprocess
+        out = rdd_control.remote("qwen1.5b-instruct:test", True) if rdd == "smoke" else \
+            rdd_control.remote(RDD_REGISTERED if rdd == "all" else rdd, False)
+        res = out["result"]
+        text = res.pop("summary")
+        if rdd == "all":
+            try:
+                res["launch_git_sha"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+            except Exception:
+                pass
+            for key, data in out["rows"].items():
+                m, s = key.split("|")
+                os.makedirs(os.path.join("results", "exp2", m), exist_ok=True)
+                with open(os.path.join("results", "exp2", m, f"rows_{s}.npz"), "wb") as f:
+                    f.write(data)
+            with open(os.path.join("results", "exp2", "rdd.json"), "w", encoding="utf-8") as f:
+                json.dump(res, f, indent=1)
+            print("wrote results/exp2/rdd.json and results/exp2/<model>/rows_<stage>.npz")
         print(text.encode("ascii", "replace").decode("ascii"))
         return
     if observer_pairs:

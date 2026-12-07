@@ -17,9 +17,13 @@ reviewed by anyone outside the project except the code review of PR #4.
 - [Addendum 4](../../PREREG_exp2_addendum4.md): two corrections from code review.
 - [Addendum 5](../../PREREG_exp2_addendum5.md): replication of OLMo-2-7B-Instruct's `IK` result on
   fresh questions. Outcome: NOT REPLICATED.
-- [Addendum 6](../../PREREG_exp2_addendum6.md): is `V_fix` more than a readout of the model's
-  confidence in the letter it is shown? Outcome: INCONCLUSIVE. No model met ADDS SIGNAL, two of
-  five met GRADED READOUT, and three remained inconclusive.
+- [Addendum 6](../../PREREG_exp2_addendum6.md): does `V_fix` register the flip itself, or is it
+  a graded readout of how the displayed letter stands in the perturbed answer distribution?
+  Outcome: INCONCLUSIVE. No model met ADDS SIGNAL, two of five met GRADED READOUT, and three
+  remained inconclusive.
+- [Addendum 7](../../PREREG_exp2_addendum7.md): the same question as a discontinuity test at
+  the flip, using every draw near it. Outcome: SMOOTH, pooled over five models (mean ρ +0.00,
+  90% interval −0.14 to +0.12). Only one model is SMOOTH on its own; four are INDETERMINATE.
 
 **Models.** Qwen2.5-1.5B and Qwen2.5-7B (Base and Instruct) are the registered models.
 OLMo-2-1124-7B (Base and Instruct) is a pre-registered follow-up.
@@ -84,16 +88,30 @@ found it BLIND: 0.517, 95% interval [0.501, 0.533], with DM 0.497. On the same f
      fails G2).
    - It stays above chance on pairs matched for disruption at its own read position (0.53–0.60,
      every 95% interval above 0.5).
-   - Whether it is more than a readout of the model's confidence in the displayed letter is
+   - `V_fix` sees both the perturbed question and the position where the answer distribution
+     was computed. It may read that state or recompute from the question; this design cannot
+     separate the two.
+   - Whether it registers the flip itself, or is a graded readout of how the displayed letter
+     stands in the perturbed answer distribution (its probability or its margin), is
      unresolved. A pre-registered test of this (addendum 6) came out INCONCLUSIVE: no model met
      its bar for added signal, two of the five testable models met its bar for a graded
-     readout, and three remained inconclusive (see "Is the fixed-letter check more than a
-     confidence readout?").
-3. **Softmax confidence tracks it about as well** (0.62–0.67). Like `V_fix`, it reads the
-   perturbed answer computation directly.
+     readout, and three remained inconclusive (see "Does the fixed-letter check register the
+     flip itself, or a graded quantity?").
+   - Addendum 7 asked the same question with every draw near the flip. Its pooled outcome is
+     SMOOTH: averaged over the five testable models, `V_fix` changes smoothly through the
+     flip, with no step (mean ρ +0.00, 90% interval −0.14 to +0.12). Individually, only
+     Qwen-7B Base is SMOOTH; the other four are INDETERMINATE (see "Does the fixed-letter check
+     jump where the answer flips?").
+3. **Softmax confidence tracks it about as well** (0.62–0.67). Softmax is read directly off
+   the perturbed answer distribution; `V_fix` is a separate judgement made with that
+   distribution's position in its context (point 2).
 4. **Secondary finding: self-checking is mostly letter checking.** In every model, the perturbed model judging its
    own letter (`V_cons`) does worse than the unperturbed model judging that same letter
-   (`V_text`): by 0.06–0.08, and by 0.20 at Qwen-7B.
+   (`V_text`): by 0.06–0.08, and by 0.20 at Qwen-7B. Addendum 7 adds a related
+   descriptive result. Where the perturbed model's top letter switches between two nearly
+   equally probable letters, its check on its own letter jumps in seven of eight sets, scoring
+   the gold letter above the equally probable wrong one. The source of that difference is
+   unresolved.
 5. **Linear probes on the residual stream are blind or nearly so** (0.49–0.52 at the report
    position), including probes trained on noisy rows and with a within-question ranking loss.
    The "noise-detection fake" seen in the toy models did not appear: the noise-fit probe's
@@ -218,7 +236,7 @@ As the addendum notes, this does not exclude a true effect near 0.517: the inter
 reproduce. The before/after contrast holds on the fresh questions too: the fixed-letter check
 is state-reading in both models and the answer-blind report is blind in both.
 
-## Is the fixed-letter check more than a confidence readout? (addendum 6)
+## Does the fixed-letter check register the flip itself, or a graded quantity? (addendum 6)
 
 **Why.** A review of the forum draft (Gemini, relayed by Joshua) pointed out that with the
 letter fixed, `V_fix` may only reflect whether the displayed letter still agrees with what the
@@ -265,6 +283,19 @@ outcome reader; otherwise INCONCLUSIVE. Overall: three of the testable models mu
   and Qwen-7B Base), `V_fix` scored below the calibrated outcome reader on matched pairs, by
   0.103 [0.051, 0.151] and 0.126 [0.075, 0.181]. That is a comparison with one reference, not
   a finding that `V_fix` carries no signal there.
+  - **The outcome reader has the same expected accuracy on matched and unmatched pairs.**
+    Without noise, its intact-minus-broken difference is exactly 1 on every pair, and its noise
+    was set to match `V_fix`'s unmatched accuracy. With noise, its observed scores differ
+    slightly (0.569 matched against 0.571 unmatched in Qwen-1.5B, for example).
+  - So "below the outcome reader" means that, on pairs matched on p(c), `V_fix` scores below a
+    reference that keeps `V_fix`'s unmatched accuracy in expectation. The registered interval is
+    for that comparison. It is not a paired interval for `V_fix`'s own matched-minus-unmatched
+    change.
+  - Matching on p(c) also nearly matches the displayed letter's margin (next point), which is
+    why the margin reader falls to 0.49–0.52 as well. So the test separates a report that
+    registers the flip itself from a graded reader of either kind. It does not separate a p(c)
+    reader from a margin reader. GRADED READOUT means "behaves like a graded reader, not a flip
+    detector".
 - **What the kept pairs are.** Only 0.7–7% of pairs were kept. Matching guarantees that the
   two draws give the displayed letter a similar probability, and nothing more: a draw can keep
   `c` at 0.40 whether `c` leads at (0.40, 0.20, 0.20, 0.20) or trails at (0.40, 0.58, 0.01,
@@ -332,14 +363,168 @@ other letter. The weight is the second coefficient relative to the first, sign f
   inconclusive: two for lack of informative questions, one because `V_fix` could not be told
   apart from the outcome reader.
 - **What can be said.** This analysis gives no support for the claim that `V_fix` registers
-  the break beyond the model's graded confidence in the displayed letter. It also does not
-  establish, across models, that `V_fix` is only such a readout.
+  the break beyond a graded readout of how the displayed letter stands in the perturbed answer distribution (its probability or its margin). It also does not establish, across models, that `V_fix` is only such a
+  readout. Addendum 7 asked the same question with every draw near the flip; its pooled
+  outcome is SMOOTH (next section).
 - **The competitor association is provisional**, for the reason given above.
 - **For any write-up.** Say that the "after" report tracks the perturbed state within a
-  question, and that whether this is more than a readout of the model's confidence in the
-  letter it is shown is unresolved. Do not describe it as shown to be a confidence readout.
+  question, and that whether it registers the flip itself or is a graded readout of how the displayed letter stands in the perturbed answer distribution (its probability or its margin) is unresolved. Do not
+  describe it as shown to be a confidence readout.
 - My expectation, registered beforehand, was GRADED READOUT 50%, INCONCLUSIVE 35%, ADDS
   SIGNAL 15%, and a positive competitor weight in most models (60%).
+
+## Does the fixed-letter check jump where the answer flips? (addendum 7)
+
+**Why.** Addendum 6 could not say whether `V_fix` registers the flip itself, or is a graded
+readout of how the displayed letter stands in the perturbed answer distribution. Matching kept
+only 0.7–7% of pairs. This test asks the same question with every draw near the flip.
+
+**How.**
+- **The cutoff.** On a clean-correct question with clean letter `c`, a draw is broken exactly
+  when `c`'s margin, m = log p(c) − log p(best other letter), falls below 0. A report that
+  registers the flip jumps at m = 0. A report that depends smoothly on the answer distribution
+  does not.
+- **The estimate.** A regression discontinuity:
+  - local linear on each side, triangular kernel, bandwidth 1.0 nat of margin;
+  - question × cell fixed effects, so the comparison is within question, as for MDA_CC;
+  - a bootstrap over questions.
+- **The statistic.** ρ is the jump divided by `V_fix`'s overall intact-minus-broken gap: about
+  1 for a flip detector, about 0 for a graded reader.
+- **The data.** The rows already extracted; no new model runs. The per-row arrays are now in
+  git (`results/exp2/<model>/rows_<stage>.npz`), and the analysis recomputes from them on a
+  second machine to within 1e-9.
+
+**Rule, fixed in advance.**
+- Per model:
+  - STEP if ρ ≥ 0.25 and its 95% interval is above 0;
+  - SMOOTH if its 90% interval is inside ±0.25;
+  - otherwise INDETERMINATE.
+- Overall: the same rule applied to the mean ρ of the five testable models. The overall
+  outcome is MIXED if one model is STEP and another SMOOTH.
+
+| Model | Jump τ [95%] | Gap | ρ [90%] | Questions near the flip | Outcome |
+|---|---|---|---|---|---|
+| Qwen 1.5B | +0.000 [−0.012, +0.013] | 0.056 | +0.00 [−0.19, +0.19] | 445 | n/t (fails G2) |
+| Qwen 1.5B-I | −0.013 [−0.041, +0.014] | 0.132 | −0.10 [−0.28, +0.07] | 409 | INDETERMINATE |
+| Qwen 7B | −0.004 [−0.018, +0.010] | 0.080 | −0.05 [−0.20, +0.09] | 289 | **SMOOTH** |
+| Qwen 7B-I | −0.164 [−0.420, +0.055] | 0.700 | −0.23 [−0.54, +0.03] | 152 | INDETERMINATE |
+| OLMo 7B | +0.008 [−0.003, +0.018] | 0.019 | +0.41 [−0.09, +0.81] | 237 | INDETERMINATE |
+| OLMo 7B-I | −0.002 [−0.044, +0.037] | 0.117 | −0.02 [−0.33, +0.26] | 163 | INDETERMINATE |
+| *Fresh questions:* OLMo 7B | +0.002 [−0.007, +0.012] | 0.015 | +0.14 [−0.40, +0.58] | 384 | INDETERMINATE |
+| *Fresh questions:* OLMo 7B-I | −0.032 [−0.062, −0.003] | 0.091 | −0.35 [−0.66, −0.09] | 321 | INDETERMINATE |
+
+τ and the gap are in `V_fix`'s own units (Yes − No log-odds). The intervals are from the
+amended bootstrap (separate random streams per set; see the amendment at the end of addendum 7).
+No verdict in this table changed with the amendment.
+
+![V_fix around the flip](figures/rdd_V_fix.png)
+
+- **Overall outcome: SMOOTH.** The mean ρ over the five testable models is +0.00: 90% interval
+  [−0.14, +0.12], 95% interval [−0.17, +0.14].
+  - **Shared questions.** The five sets share questions: the four 7B sets use the same ones,
+    and those are also in the 1.5B set. A sensitivity check resamples question ids jointly
+    across sets (721 distinct questions). It gives a 90% interval of [−0.13, +0.13], also
+    SMOOTH.
+- **This is a pooled result, not five agreeing models.**
+  - Only Qwen-7B Base is SMOOTH on its own. The other four are INDETERMINATE: each misses the
+    two-sided equivalence criterion (90% interval inside ±0.25). They miss it in different
+    directions:
+    - The two Qwen Instruct models miss on the negative side. Their 90% intervals reach −0.28
+      and −0.54, but their 95% upper bounds (+0.10 for 1.5B, +0.08 for 7B) exclude a positive
+      step of +0.25.
+    - Only the two OLMo models still allow a positive step of +0.25. Their 95% upper bounds are
+      +0.90 for Base and +0.31 for Instruct.
+  - The individual estimates point both ways. OLMo-7B Base is +0.41 (95% interval −0.22 to
+    +0.90), on a very small gap of 0.019 log-odds. Qwen-7B-Instruct is −0.23 (95% interval −0.60
+    to +0.08). The pooled mean near zero partly reflects these two cancelling.
+  - What the pooled result supports: averaged over these models, little of `V_fix`'s
+    separation happens at the flip. A step larger than about 0.15 of the gap is excluded at 95%
+    on average, not in each model.
+- **Positive steps are not ruled out in the OLMo models.**
+  - OLMo-7B Base has a positive point estimate in every reported variant (+0.32 to +0.57),
+    and is INDETERMINATE in each.
+  - OLMo-7B-Instruct's 95% interval reaches +0.31, above the 0.25 threshold. The Qwen
+    intervals (testable models) allow positive steps only below +0.25 (95% upper bounds +0.08
+    to +0.12).
+- **One negative jump, outside the rule.** On the fresh questions, OLMo-7B-Instruct has
+  ρ = −0.35, with a 95% interval of −0.72 to −0.03. That is a jump in the opposite direction to
+  a flip detector: `V_fix` is slightly higher just below the flip than just above it. It is
+  not counted, as for addendum 6, and it does not replicate the original OLMo-7B-Instruct set
+  (−0.02).
+- **Checks.** All validity checks pass in all eight sets.
+  - Mechanical checks: the outcome itself gives ρ = 1 and the margin gives τ = 0.
+  - `m > 0` agrees with the argmax on every draw.
+  - The bias benchmark, `log p(c)` (smooth but nonlinear in m), gives ρ between −0.01 and +0.01.
+  - No placebo cutoff is STEP.
+- **Sensitivity** (bandwidth 0.5 and 2.0, local quadratic at 1.0 and 2.0): no variant is STEP
+  in any set. Several are SMOOTH at bandwidth 2.0.
+
+**The model judging its own letter does jump.** Descriptive; no rule was registered for it.
+
+![V_cons around the flip](figures/rdd_V_cons.png)
+
+- **What `V_cons` does at the flip.** `V_cons` judges whatever letter the perturbed model now
+  gives. Just above m = 0 that is `c` (the gold letter). Just below it is the letter that has
+  just overtaken `c`. Both have almost the same probability there.
+- **What a probability reader would predict.** If the check's score were a smooth function
+  of the displayed letter's probability alone, it would barely change at the flip, because
+  both letters have almost the same probability there. A check that reads the labelled
+  distribution more broadly need not behave this way (see below).
+- **What happens instead.** `V_cons` jumps in seven of eight sets: ρ = 0.73 to 1.41, each 95%
+  interval above 0. The eighth, Qwen-7B-Instruct, is +0.89 with a wide interval.
+- **The figure shows why ρ exceeds 1.** On the broken side, the newly top wrong letter is
+  judged *less* correct the narrower its lead. Then the check jumps up when `c` is shown again.
+- **What the jump establishes.** Shown two letters the perturbed model rates about equally,
+  the check scores the gold one higher.
+- **What it does not establish is why.** Crossing m = 0 changes which letter the check is
+  shown, so its source is unresolved.
+  - One possibility is information about correctness that the answer distribution at the read
+    position does not show. That would fit the earlier finding that a clean judge of the letter
+    does better than the perturbed model's own check (`V_text` > `V_cons`).
+  - But a check that reads the labelled answer distribution could also score two different
+    displayed letters differently at equal probability, for reasons other than correctness.
+  - Gold positions are rotated across questions, so a fixed preference for particular letters
+    would not by itself favour the gold one. Other letter-specific differences are not ruled
+    out.
+- **What this is consistent with.** It fits "self-checking is mostly letter checking": the
+  score changes with the letter shown. It is not evidence that the check reads the model's own
+  state.
+
+**`IK` (the answer-blind report)** is UNDETERMINED or INDETERMINATE in all eight sets.
+- OLMo-7B Base has the largest estimate: ρ = 0.98, on a gap of 0.014 log-odds.
+- With the first bootstrap streams it was classed STEP (90% interval 0.17 to 1.98). With the
+  amended streams its 95% interval reaches −0.10, so it is INDETERMINATE.
+- It is one of 24 descriptive estimates (three reports in eight sets), with no correction for
+  multiplicity, and it is not interpreted either way.
+
+**What this changes in the reading.**
+- **Addendum 6's question, answered at the pooled level.** `V_fix` changes smoothly with how
+  strongly the perturbed model still favours the written letter. It does not register the
+  moment the answer flips, but only Qwen-7B Base shows this on its own.
+- **Unchanged:**
+  - `V_fix`'s registered verdicts and its STATE-READING class;
+  - the open question of reading versus recomputing. `V_fix` sees both the perturbed question
+    and the answer-read position, and this test is about the shape of its dependence, not its
+    source.
+- **For any write-up.**
+  - Say that the "after" check tracks the perturbed answer distribution smoothly, on average
+    across five models, with no step where the answer flips; and that individual models are
+    mostly indeterminate.
+  - The check on the model's *own* letter is where a step appears. It scores the gold letter
+    above an equally probable wrong one; why is unresolved.
+- **My registered expectations were:**
+  - SMOOTH, 45%;
+  - a positive jump for `V_cons` in most sets, 60% (all eight point estimates are positive);
+  - `IK` indistinguishable from zero in most sets, 75%.
+- **Amended after review** (see the end of addendum 7):
+  - each set now has its own bootstrap stream;
+  - the shared-question sensitivity was added;
+  - `--from-rows` now checks every field, the set list and the overall rule.
+  The rule and thresholds did not change. No registered outcome, `V_fix` verdict, `V_cons`
+  verdict, sensitivity verdict or placebo verdict changed. Three descriptive `IK` verdicts
+  moved between INDETERMINATE, UNDETERMINED and STEP; all are listed in the amendment.
+- **Cost:** CPU only, about $0.10 including a smoke run and a test-suite run (estimated: not yet
+  in Modal's billing report).
 
 ## Cross-model input-only observer
 
@@ -397,20 +582,35 @@ estimate; no fp32 check was run for OLMo-7B-Base.
 - **DM is an imperfect control** (above). Disruption matching is limited to the final residual
   at one position per report.
 - **`V_fix` reads a written letter.** On a clean-correct question, "the displayed letter no
-  longer agrees with the model's top letter" and "the answer broke" are the same event, so no
-  analysis here can separate them. Addendum 6 asked whether `V_fix` is more than a readout of
-  the model's confidence in that letter. Its registered outcome was INCONCLUSIVE: no model met
-  ADDS SIGNAL, two of five met GRADED READOUT, and three remained inconclusive.
+  longer agrees with the model's top letter" and "the answer broke" are the same event, so the
+  label cannot separate them. What can be asked is how `V_fix` depends on the answer
+  distribution: abruptly at the flip, or smoothly with the displayed letter's probability or
+  margin.
+  - Addendum 6 asked this with matched pairs. Its registered outcome was INCONCLUSIVE: no model
+    met ADDS SIGNAL, two of five met GRADED READOUT, and three remained inconclusive.
+  - Its p(c) reference has the same noise at every p(c). A p(c) reader that is less noisy near
+    the flip would score higher on matched pairs, so it is not a conservative null for ADDS
+    SIGNAL. No model met ADDS SIGNAL, so no verdict depends on this.
+  - Addendum 7 asked it as a discontinuity test at the flip. Pooled over five models the
+    outcome is SMOOTH; individually only one model is SMOOTH and four are INDETERMINATE.
+- **Reading versus recomputing.** `V_fix` sees both the perturbed question and the position
+  where the answer distribution was computed. It may read that state or recompute from the
+  question; this design cannot separate the two. Noise at that position alone, with the
+  question clean, would.
 - **Analysis choices after seeing data.** Addenda 2–4 were written after some results; each says
   what had been seen. Addendum 6's validity checks were tightened after its first run, in a
   dated amendment; no threshold or rule changed and no number moved. The `v2` analysis corrects two errors found in review; the registered
   verdicts are kept above.
 
-## Next steps (none pre-registered)
+## Next steps
 
-- A better-powered version of addendum 6. Matched pairs were scarce in the two 7B Instruct
-  models; more draws per cell, or more questions, would give the registered rule enough pairs.
-- The Instruct models in their chat templates.
+- Approved by Joshua, each to be pre-registered before it runs:
+  - addendum 7, the discontinuity test at the flip (done: SMOOTH, pooled);
+  - noise at the answer-read position only, with the question clean (reading versus
+    recomputing);
+  - the Instruct models in their chat templates.
+- Addendum 7 replaces a better-powered version of addendum 6: it uses every draw near the
+  flip instead of the 0.7–7% of pairs that matching keeps.
 - Natural errors: correct versus wrong sampled answers to the same question.
 
 ## Provenance
@@ -453,7 +653,8 @@ identical to the ones in this branch.
 | Addendum 4: replays ×6, analyses, observers | L4, L40S, CPU | $2.89 |
 | Addendum 5: replication, 2 × 1,000 fresh questions; CPU test runs | L40S, CPU | $2.17 |
 | Addendum 6: three CPU analyses, a smoke check and three test-suite runs | CPU | about $0.30, estimated: not yet in Modal's billing report when this was written |
-| **Total** | | **about $15.15**, covered by free credit (ceiling $17) |
+| Addendum 7: one CPU analysis, a smoke check and a test-suite run | CPU | about $0.10, estimated |
+| **Total** | | **about $15.25**, covered by free credit. Joshua raised the ceiling from $17 to $100 on 2026-12-06 for the approved follow-up tests |
 
 ## Reproduce
 

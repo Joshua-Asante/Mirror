@@ -286,6 +286,44 @@ def exp2(root="results/exp2", variant="v2"):
     print("wrote", out)
 
 
+def rdd(root="results/exp2"):
+    """Addendum 7: each report minus its question x cell mean, by the clean letter's margin.
+    Broken draws are left of 0, intact draws right of it. One panel per set."""
+    path = f"{root}/rdd.json"
+    if not os.path.exists(path):
+        print("no rdd.json"); return
+    d = load(path)["models"]
+    out = f"{root}/figures"; os.makedirs(out, exist_ok=True)
+    names = {"qwen1.5b-base": "Qwen 1.5B", "qwen1.5b-instruct": "Qwen 1.5B-I", "qwen7b-base": "Qwen 7B",
+             "qwen7b-instruct": "Qwen 7B-I", "olmo2-7b-base": "OLMo 7B", "olmo2-7b-instruct": "OLMo 7B-I"}
+    for rep, label in (("V_fix", "V_fix (letter fixed)"), ("V_cons", "V_cons (own letter)"), ("IK", "IK (answer-blind)")):
+        fig, axs = plt.subplots(2, 4, figsize=(13.2, 6.2), sharex=True)
+        for ax in axs.ravel()[len(d):]:
+            ax.set_visible(False)
+        for ax, (key, r) in zip(axs.ravel(), d.items()):
+            m, s = key.split("|")
+            b = r["bins"][rep]
+            e = np.array(b["edges"]); c = (e[:-1] + e[1:]) / 2
+            mu = np.array([np.nan if v is None else v for v in b["mean"]], float)
+            se = np.array([np.nan if v is None else v for v in b["se"]], float)
+            ok = np.array(b["n"]) >= 30
+            for side, col in ((c < 0, RED), (c > 0, BLUE)):
+                k = side & ok
+                ax.errorbar(c[k], mu[k], yerr=1.96 * se[k], fmt="o", ms=3.5, color=col, ecolor=col, elinewidth=1, capsize=0)
+            ax.axvline(0, color=TEXT2, lw=1, ls=(0, (4, 3)))
+            est = r["V_fix"] if rep == "V_fix" else r["descriptive"][rep]
+            ci = est.get("rho_ci90")
+            sub = f"jump / gap {est['rho']:+.2f}" + (f" [{ci[0]:+.2f}, {ci[1]:+.2f}] (90%)" if ci else "")
+            title = names.get(m, m) + (" (fresh)" if s == "testrep" else "")
+            ax.set_title(f"{title}\n{sub}", fontsize=9)
+        fig.supxlabel("margin of the clean letter c: log p(c) - log p(best other letter)", fontsize=10)
+        for ax in axs[:, 0]:
+            ax.set_ylabel(f"{label}\nminus question x cell mean")
+        fig.suptitle(f"{label} around the flip: broken (red) left of 0, intact (blue) right", fontsize=11)
+        fig.savefig(f"{out}/rdd_{rep}.png"); plt.close(fig)
+    print("wrote", out)
+
+
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "exp0"
     if which == "exp2" and len(sys.argv) > 2:
