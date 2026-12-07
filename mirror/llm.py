@@ -125,6 +125,14 @@ def chat_render_check(tok, dev, fmt: dict, question: str, options, branch: str) 
     return full.startswith(fmt["demo"] + text + fmt["branches"][branch])
 
 
+def chat_token_check(tok, fmt: dict, question: str, options, branch: str) -> bool:
+    """True if tokenizing demo, item and branch separately and concatenating (what TreeRunner
+    runs) gives the same ids as tokenizing the whole rendered string."""
+    enc = lambda s: tok(s, add_special_tokens=False).input_ids
+    text = item_text(question, options)
+    return enc(fmt["demo"]) + enc(text) + enc(fmt["branches"][branch]) == enc(fmt["demo"] + text + fmt["branches"][branch])
+
+
 def _h(s: str) -> int:
     return int(hashlib.sha256(s.encode()).hexdigest()[:15], 16)
 
@@ -189,7 +197,7 @@ class TreeRunner:
         self.letter_ids = [self.ids[c] for c in LETTERS]
         fmt = fmt or {"name": "plain", "demo": demo, "ans": "Answer:",
                       "branches": {**{c: t_branch(c) for c in LETTERS}, "IK": IK_BRANCH}}
-        self.fmt_name = fmt["name"]
+        self.fmt, self.fmt_name = fmt, fmt["name"]
         self.demo_ids = self._tok(fmt["demo"])
         self.D = self.demo_ids.shape[1]
         self.branch_ids = {b: self._tok(t) for b, t in fmt["branches"].items()}

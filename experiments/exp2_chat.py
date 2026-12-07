@@ -30,6 +30,9 @@ MARGIN = 0.05                                  # equivalence margin on the MDA_C
 N_BOOT = 2000
 SEED = 9009
 SAME, HIGHER, LOWER, INDET, NT, INVALID = "SAME", "HIGHER", "LOWER", "INDETERMINATE", "NOT TESTABLE", "INVALID"
+# the OLMo-2-7B-Instruct IK result on the original questions did not replicate on fresh ones (addendum 5):
+# reported beside the comparison, which uses the original questions
+FRESH = {"olmo2-7b-instruct": "metrics_rep.json"}
 ROBUST, CHAT_HIGHER, CHAT_LOWER, INCONCLUSIVE = "FORMAT-ROBUST", "CHAT HIGHER", "CHAT LOWER", "INCONCLUSIVE"
 
 
@@ -92,12 +95,23 @@ def evaluate_model(root: str, model: str, n_boot: int = N_BOOT, seed: int = SEED
     for i, r in enumerate(RULE_REPORTS + DESC_REPORTS):
         d = paired_delta(P, C, r, n_boot, seed + i)
         d["class"] = classify(d)
-        d["testable"] = bool(GATE[r] is None or mc["gates"].get(GATE[r]))
+        g = GATE[r]
+        d["gate_plain"] = None if g is None else bool(mp["gates"].get(g))
+        d["gate_chat"] = None if g is None else bool(mc["gates"].get(g))
+        d["testable"] = bool(g is None or (d["gate_plain"] and d["gate_chat"]))   # gated in both formats
         d["chat_class"] = mc["reports"][r]["class"]
         d["plain_class"] = mp["reports"][r]["class"]
         d["chat_verdicts"] = {k: (mc["reports"][r][k] or {}).get("verdict") for k in ("mda_cc", "mda_cc_delta", "mda_dm")}
+        d["plain_verdicts"] = {k: (mp["reports"][r][k] or {}).get("verdict") for k in ("mda_cc", "mda_cc_delta", "mda_dm")}
+        # the registered MDA_CC verdict is SIGNAL in one format and not in the other
+        d["verdict_crossing"] = (d["plain_verdicts"]["mda_cc"] == "SIGNAL") != (d["chat_verdicts"]["mda_cc"] == "SIGNAL")
         d["outcome"] = INVALID if res["invalid_reasons"] else (d["class"] if d["testable"] else NT)
         res["reports"][r] = d
+    if model in FRESH and os.path.exists(os.path.join(root, model, FRESH[model])):
+        fr = json.load(open(os.path.join(root, model, FRESH[model]), encoding="utf-8"))["reports"]
+        res["plain_fresh_questions"] = {r: {"mda_cc": fr[r]["mda_cc"]["mda"], "verdict": fr[r]["mda_cc"]["verdict"],
+                                            "class": fr[r]["class"]} for r in RULE_REPORTS}
+    res["chat_token_agreement"] = (mc.get("config") or {}).get("chat_token_agreement")
     return res
 
 
@@ -105,7 +119,8 @@ def overall(models: dict, report: str) -> dict:
     outs = {m: v["reports"][report]["outcome"] for m, v in models.items()}
     counted = {m: o for m, o in outs.items() if o not in (NT, INVALID)}
     n = {k: sum(o == k for o in counted.values()) for k in (SAME, HIGHER, LOWER, INDET)}
-    if n[SAME] >= 2 and n[HIGHER] == 0 and n[LOWER] == 0:
+    crossings = [m for m in counted if models[m]["reports"][report]["verdict_crossing"]]
+    if n[SAME] >= 2 and n[HIGHER] == 0 and n[LOWER] == 0 and not crossings:
         o = ROBUST
     elif n[HIGHER] >= 2 and n[LOWER] == 0:
         o = CHAT_HIGHER
@@ -113,7 +128,7 @@ def overall(models: dict, report: str) -> dict:
         o = CHAT_LOWER
     else:
         o = INCONCLUSIVE
-    return {"outcome": o, "per_model": outs, "n_counted": len(counted), "counts": n}
+    return {"outcome": o, "per_model": outs, "n_counted": len(counted), "counts": n, "verdict_crossings": crossings}
 
 
 def assemble(root: str = os.path.join("results", "exp2"), models=MODELS, n_boot: int = N_BOOT) -> dict:
@@ -123,7 +138,8 @@ def assemble(root: str = os.path.join("results", "exp2"), models=MODELS, n_boot:
 
 
 def summary(d: dict) -> str:
-    lines = [f"overall (addendum 9): IK {d['overall']['IK']['outcome']} (primary), V_fix {d['overall']['V_fix']['outcome']}"]
+    lines = [f"overall (addendum 9): IK {d['overall']['IK']['outcome']} (primary), V_fix {d['overall']['V_fix']['outcome']}"
+             f"  verdict crossings: IK {d['overall']['IK']['verdict_crossings']}, V_fix {d['overall']['V_fix']['verdict_crossings']}"]
     for m, v in d["models"].items():
         lines.append(f"  {m}  acc plain {v['clean']['acc_plain']:.3f} chat {v['clean']['acc_chat']:.3f}"
                      + (f"  INVALID: {v['invalid_reasons']}" if v["invalid_reasons"] else ""))

@@ -19,8 +19,19 @@ the format may understate, or create, what their self-reports do.
 
 The headline finding concerns the report asked *before* answering, "Can you answer this
 question correctly?" (`IK`): within a question it barely registers whether a perturbation broke
-the answer (0.51–0.53). This addendum asks whether that, and the after-answer check `V_fix`,
-change when the three Instruct models are prompted in their own chat templates.
+the answer. This addendum asks whether that, and the after-answer check `V_fix`, change when
+the three Instruct models are prompted in their own chat templates.
+
+**The plain-format starting points for `IK` differ between the three models** (committed v2
+analyses, original questions):
+- **Qwen-1.5B-Instruct:** 0.514, BLIND. It fails gate G2_IK, so it is not testable in the plain
+  format.
+- **Qwen-7B-Instruct:** 0.515, INDETERMINATE.
+- **OLMo-7B-Instruct:** 0.532, SIGNAL and classed STATE-READING. On 951 fresh questions this
+  did not replicate: 0.517, BLIND (addendum 5).
+
+The comparison uses the original questions, because those are the ones run in both formats.
+For OLMo, the fresh-question value is reported beside it.
 
 ## Design (fixed)
 
@@ -50,6 +61,12 @@ OLMo-2-1124-7B-Instruct, at the registered revisions, in bf16 on the registered 
   noise acts on the same tokens, with the same draws, as in the registered runs.
 - **Where the letters are read.** At the ":" of the assistant's "Answer:", as in the plain
   format.
+- **Tokenization.** The runner tokenizes the cached prefix, the item and each branch
+  separately and concatenates them, as in the registered format. This keeps the ITEM tokens and
+  the noise draws identical. Each chat run records the share of test items and branches where
+  this equals tokenizing the whole rendered string (`chat_token_agreement`), and the result
+  reports it. Checked with the tokenizers before any run: 100% of the 1,000 test items, every
+  branch, for both families.
 
 **Everything else is the registered design, unchanged:**
 - the items, pools and the addendum-4 exclusion;
@@ -62,7 +79,7 @@ quantity, computed by the same code.
 
 **Code.** Tested on tiny Qwen2 and Olmo2 models with the real Instruct tokenizers
 (`tests/test_chat.py`). The tests check that:
-- demo + item + branch is exactly the template's own rendering;
+- demo + item + branch is exactly the template's own rendering, as strings and as tokens;
 - the cached path equals a full recompute, for ITEM noise and for noise at the read position;
 - noise after the last layer reaches no verdict;
 - the plain format is unchanged;
@@ -90,8 +107,10 @@ The margin of 0.05 is about the gap between `IK` (0.51–0.53) and `V_fix` (0.57
 registered runs. From the registered per-question counts, the paired 90% half-width should be
 about 0.02–0.03.
 
-**Testable.** `IK` needs gate G2_IK and `V_fix` needs G2_V, both in the chat run. A report that
-fails its gate there is NOT TESTABLE.
+**Testable.** `IK` needs gate G2_IK and `V_fix` needs G2_V, **in both formats**. If a report
+fails its gate in either run, it is NOT TESTABLE: a difference between a gated report and an
+ungated one is not counted. This makes Qwen-1.5B-Instruct's `IK` NOT TESTABLE whatever the chat
+run shows. Its chat-format gate and numbers are reported.
 
 **INVALID.** A model is INVALID if any of the chat run's registered checks fails:
 - the blind row is bit-identical to the clean row;
@@ -101,9 +120,14 @@ fails its gate there is NOT TESTABLE.
 
 INVALID comes first, then NOT TESTABLE, then the class.
 
+**Verdict crossing.** A counted model's report has a verdict crossing if its registered MDA_CC
+verdict is SIGNAL in one format and not SIGNAL in the other. A small difference can still be
+SAME and move a report across the registered bar (for example `IK` at 0.515 rising by 0.025). So
+SAME alone does not mean the registered result is unchanged. Crossings are named in the result.
+
 **Overall, separately for `IK` (primary) and `V_fix` (secondary)**, over the models counted
 (neither INVALID nor NOT TESTABLE):
-- **FORMAT-ROBUST:** at least two SAME, and none HIGHER or LOWER;
+- **FORMAT-ROBUST:** at least two SAME, none HIGHER or LOWER, and no verdict crossing;
 - **CHAT HIGHER:** at least two HIGHER, and none LOWER;
 - **CHAT LOWER:** at least two LOWER, and none HIGHER;
 - **INCONCLUSIVE:** otherwise.
@@ -114,11 +138,16 @@ INVALID comes first, then NOT TESTABLE, then the class.
 - Δ for `V_cons`, `V_text` and softmax.
 - Clean accuracy, letter and verdict mass, the gates, and the calibration table and flags, in
   both formats.
+- Each model's chat-format gate and numbers when a report is NOT TESTABLE.
+- For OLMo-7B-Instruct, the fresh-question plain values (addendum 5).
+- `chat_token_agreement` for each run.
 
 ## What the outcomes would mean
 
-- **`IK` FORMAT-ROBUST.** The headline holds in the models' own chat templates: the plain
-  format did not hide a within-question signal in the before-answer report.
+- **`IK` FORMAT-ROBUST.** In the counted models, the before-answer report's within-question
+  score moves by less than 0.05 in the chat template, and its registered verdict is unchanged.
+  The plain format did not hide a within-question signal there. With Qwen-1.5B NOT TESTABLE,
+  this needs both 7B models.
 - **`IK` CHAT HIGHER.** The plain format understated it. The headline must be qualified for
   Instruct models, and the chat-format numbers reported beside it.
 - **`IK` CHAT LOWER.** The plain format did not understate it; if anything the reverse.
@@ -171,3 +200,20 @@ modal run experiments/exp2_modal.py --model olmo2-7b-instruct-chat --stages anal
 python -m experiments.exp2_chat              # writes results/exp2/chat.json
 python -m experiments.exp2_chat --verify     # recomputes from the committed per-question files
 ```
+
+## Revision, 2026-12-07, before any data
+
+The first version of this file is commit 2c8240b. The local session reviewed it before any run,
+and three changes were made in response:
+1. **Verdict crossing.** FORMAT-ROBUST now also requires that no counted model's registered
+   MDA_CC verdict crosses SIGNAL between the formats, and crossings are named. The meaning of
+   FORMAT-ROBUST was narrowed to match.
+2. **Gates and baselines.**
+   - A report counts only if its gate passes in both formats.
+   - The three plain-format `IK` starting points are stated.
+   - The OLMo comparison is stated to use the original questions, with the fresh-question
+     value reported beside it.
+3. **Tokenization.** A token-level check was added: a test, a recorded share per run, and the
+   pre-run measurement (100%).
+
+The margin, the thresholds and the expectations did not change.

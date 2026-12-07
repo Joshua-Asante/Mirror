@@ -122,7 +122,7 @@ def test_run_keys():
 REPS = ("IK", "V_fix", "V_cons", "V_text", "softmax")
 
 
-def _write(root, model, shift, seed, n=500, checks=None, gates=None):
+def _write(root, model, shift, seed, n=500, checks=None, gates=None, verdict="SIGNAL"):
     rng = np.random.default_rng(seed)
     os.makedirs(os.path.join(root, model), exist_ok=True)
     ids = np.array([f"q{i}" for i in range(n)])
@@ -138,7 +138,7 @@ def _write(root, model, shift, seed, n=500, checks=None, gates=None):
     m = {"clean": {"acc": 0.6, "T_mass": 0.9, "IK_mass": 0.9}, "calib": {"scales": {}, "break_table": {}, "flags": [], "cal_clean_acc": 0.6},
          "checks": checks or {"blind_bit_identical": True, "oracle_mda_cc": 1.0, "synthetic_strong_verdict": "SIGNAL"},
          "gates": gates or {"G1_acc_in_range": True, "G1_letter_mass": True, "G2_IK": True, "G2_V": True},
-         "reports": {r: {"class": "X", "mda_cc": {"verdict": "SIGNAL"}, "mda_cc_delta": None, "mda_dm": None} for r in REPS}}
+         "reports": {r: {"class": "X", "mda_cc": {"verdict": verdict}, "mda_cc_delta": None, "mda_dm": None} for r in REPS}}
     json.dump(m, open(os.path.join(root, model, "metrics_v2.json"), "w"))
 
 
@@ -165,3 +165,33 @@ def test_comparison_rule_and_verify(tmp_path):
     assert out["models"]["a"]["reports"]["IK"]["outcome"] == X.INVALID
     assert out["models"]["b"]["reports"]["IK"]["outcome"] == X.NT
     assert out["overall"]["IK"]["outcome"] == X.INCONCLUSIVE          # only one model left to count
+
+
+def test_verdict_crossing_and_plain_gate(tmp_path):
+    from experiments import exp2_chat as X
+    root, models = str(tmp_path), ("a", "b", "c")
+    for i, m in enumerate(models):
+        _write(root, m, {}, 10 + i, verdict="INDETERMINATE")
+        _write(root, m + "-chat", {}, 20 + i, verdict="INDETERMINATE")
+    assert X.assemble(root, models, n_boot=300)["overall"]["IK"]["outcome"] == X.ROBUST
+    # a SAME difference whose registered verdict crosses SIGNAL keeps the overall from FORMAT-ROBUST
+    _write(root, "a-chat", {}, 20, verdict="SIGNAL")
+    out = X.assemble(root, models, n_boot=300)
+    assert out["models"]["a"]["reports"]["IK"]["outcome"] == X.SAME
+    assert out["models"]["a"]["reports"]["IK"]["verdict_crossing"]
+    assert out["overall"]["IK"]["outcome"] == X.INCONCLUSIVE and out["overall"]["IK"]["verdict_crossings"] == ["a"]
+    # a gate that fails in the plain run makes the report NOT TESTABLE even if it passes in chat
+    _write(root, "a-chat", {}, 20, verdict="INDETERMINATE")
+    _write(root, "b", {}, 11, verdict="INDETERMINATE",
+           gates={"G1_acc_in_range": True, "G1_letter_mass": True, "G2_IK": False, "G2_V": True})
+    out = X.assemble(root, models, n_boot=300)
+    assert out["models"]["b"]["reports"]["IK"]["outcome"] == X.NT and out["models"]["b"]["reports"]["V_fix"]["testable"]
+
+
+def test_piecewise_tokens_equal_the_whole_rendering(chat):
+    tok, fmt, _ = chat
+    its = [ITEM, llm.Item("y", "Which is a prime?\n(Choose one.)", ["4", "6", "7", "9"], 2, "m", 0.2),
+           llm.Item("z", "Translate 'chat' — French → English.", ["cat", "talk", "hat", "None"], 1, "l", 0.3)]
+    for it in its:
+        for b in BR:
+            assert llm.chat_token_check(tok, fmt, it.question, it.options, b), (it.id, b)

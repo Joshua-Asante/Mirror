@@ -656,6 +656,11 @@ def run_all(model_key: str, out: str, smoke: bool, device: str = "cpu", dtype: s
         t0 = time.time()
         runner, pl = load_everything(model_key, P, device, dtype)
         info.update({"chat_template_sha256": getattr(runner, "chat_template_sha256", None), "read_pos": runner.read_pos})
+        if is_chat(model_key):   # addendum 9: piecewise tokenization equals whole-string tokenization?
+            from mirror import llm
+            fm = runner.fmt
+            ok = [llm.chat_token_check(runner.tok, fm, it.question, it.options, b) for it in pl["test"] for b in fm["branches"]]
+            info["chat_token_agreement"] = float(np.mean(ok))
         info.update({"n_items_ok": pl["n_ok"], "n_items_all": pl["n_all"], "demo_tokens": runner.D, "n_layers": runner.n,
                      "d_model": runner.d, "pool_sizes": {k: len(pl[k]) for k in ("cal", "fit", "test")},
                      "load_seconds": time.time() - t0})
