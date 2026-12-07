@@ -68,8 +68,9 @@ the question clean and perturbed only the answer position.
 - **Registered outcome:** inconclusive. No model met the bar for reading; two were blind and
   three were near chance but unresolved.
 - **The catch.** The noise reaches later tokens only above the layer where it is added. So
-  this does not rule out reading that position at shallower layers. The most direct reading
-  is that the check depends mainly on the question.
+  this does not rule out reading that position at shallower layers. One interpretation is
+  that the check depends mainly on the question, but it rests on comparing two different
+  perturbations, which we registered as descriptive.
 
 ![Matched-draw AUROC by report](https://github.com/Joshua-Asante/Mirror/raw/exp2-v1/results/exp2/figures/mda_by_report_v2.png)
 

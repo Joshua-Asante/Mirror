@@ -97,7 +97,8 @@ found it BLIND: 0.517, 95% interval [0.501, 0.533], with DM 0.497. On the same f
      then tracked the break barely or not at all (0.49–0.52; no model READS, two NOT READ, three
      INDETERMINATE; outcome INCONCLUSIVE). So there is no evidence that it reads the
      answer-time state; it may recompute from the question, or read the position below the
-     noised layer (see "Does the fixed-letter check read the answer-time state, or recompute
+     noised layer. The contrast with ITEM noise is descriptive, since the two perturbations
+     differ (see "Does the fixed-letter check read the answer-time state, or recompute
      it?").
    - Whether it registers the flip itself, or is a graded readout of how the displayed letter
      stands in the perturbed answer distribution (its probability or its margin), is
@@ -580,6 +581,9 @@ Break rate is the share of clean-correct draws whose answer breaks, over the six
 - **`V_fix` sits near chance under this noise.**
   - In every model it is within about 0.02 of 0.5 (mean 0.508 over the five testable models).
     Under ITEM noise it was 0.55–0.63.
+  - That comparison is descriptive, as registered. Noise at one position is a different
+    perturbation from noise across the question, so the effect sizes are not directly
+    comparable.
   - The three Instruct models have 95% intervals just above 0.5 but below the registered bar,
     so they are INDETERMINATE. After matching on disruption, two of the three are BLIND.
 - **The noise acts.**
@@ -598,9 +602,12 @@ Break rate is the share of clean-correct draws whose answer breaks, over the six
   | OLMo-7B Base | 0.525 | 0.480 | 0.479 |
   | OLMo-7B Instruct | 0.530 | 0.544 | 0.495 |
 
-  - At three-quarter depth `V_fix` is at or below 0.51 in every model.
-  - Any positive tracking sits at the two shallower layers and is at most 0.54. Those are the
-    cells where the noisy state is visible to the verdict tokens through the most layers.
+  - Averaged over the five testable models: 0.520 at quarter depth, 0.523 at half depth and
+    0.490 at three-quarter depth. The two shallower cells sit slightly above the deepest one,
+    and every cell is at most 0.54.
+  - Against the ITEM-noise value the drop at quarter depth is large only for the Qwen-7B pair
+    (0.490 against 0.620, 0.519 against 0.628). It is under 0.04 for Qwen-1.5B Instruct (0.537
+    against 0.574) and OLMo-7B Base (0.525 against 0.549).
 - **Checks.** All validity checks pass in all six models:
   - `oracle_margin` is exactly 1.0;
   - noise after the last layer changes the letters on every item and leaves every verdict
@@ -629,21 +636,23 @@ Break rate is the share of clean-correct draws whose answer breaks, over the six
   - So this does not show that the tracking under ITEM noise came from recomputing from the
     perturbed question. That is one possibility; reading the position at shallower layers is
     another.
-  - Against the second, the quarter-depth cell, where the noise is visible through three
-    quarters of the layers, gives at most 0.54.
+  - The per-layer numbers do not settle between them. The shallower cells, where the noise is
+    visible through more layers, are slightly higher, which is the direction the layer caveat
+    predicts. No interval is computed per layer.
 - **For any write-up.**
   - Say that when only the model's answer position is perturbed and the question is left
     clean, the "after" check barely tracks whether the answer broke (within about 0.02 of
     chance), while it tracks it at 0.55–0.63 when the question is perturbed. The registered
     outcome is INCONCLUSIVE, with no model READS.
-  - The most direct reading is that the check's tracking depends mainly on the question, not
-    on the state where the answer was computed. But the design cannot rule out reading that
+  - One interpretation is that the check's tracking depends mainly on the question, not on
+    the state where the answer was computed. It rests on comparing two perturbations, which
+    the pre-registration called descriptive. The design also cannot rule out reading that
     state below the noised layer.
 - **My registered expectations were:**
   - READS, 50%; INCONCLUSIVE, 25%; NOT READ, 15%; DISRUPTION-ONLY in most models, 10%;
   - `V_cons` SIGNAL in every testable model, 85%. It was SIGNAL in all six.
 - **Cost:** about $1.80 for the six GPU runs (Modal's per-invocation estimate: Qwen on L4,
-  8–22 minutes each; OLMo on L40S, about 9 minutes each), plus a GPU smoke run and CPU
+  12–22 minutes each; OLMo on L40S, about 9 minutes each), plus a GPU smoke run and CPU
   analysis and test runs.
 
 ## Cross-model input-only observer
