@@ -61,7 +61,7 @@ def download(model: str):
 @app.function(image=image, volumes={"/cache": volume}, gpu=GPU, cpu=2, memory=16384, timeout=6 * 3600,
               retries=modal.Retries(max_retries=3, backoff_coefficient=1.0, initial_delay=5.0))
 def extract(model: str, smoke: bool = False, dtype: str = "bfloat16", gpu: str = GPU, mem_gib: int = 16,
-            stage: str = "extract"):
+            stage: str = "extract", launch_git: dict | None = None):
     import json
     import time
 
@@ -75,6 +75,7 @@ def extract(model: str, smoke: bool = False, dtype: str = "bfloat16", gpu: str =
     info_name = "extract_info.json" if stage == "extract" else f"{stage}_info.json"
     info = json.load(open(os.path.join(out, info_name), encoding="utf-8"))
     hours = (time.time() - t0) / 3600
+    info["launch_git"] = launch_git   # the launching checkout's revision (None for runs before this field)
     info["modal"] = {"gpu": gpu, "gpu_name": torch.cuda.get_device_name(0), "torch": str(torch.__version__),
                      "this_invocation_hours": hours,
                      "this_invocation_est_usd": hours * (RATE_PER_HOUR[gpu] + 2 * RATE_PER_HOUR["cpu_core"] + mem_gib * RATE_PER_HOUR["gib"]),
@@ -204,6 +205,7 @@ def pos_control(models: str, item_noise: dict | None = None, smoke: bool = False
     for m in models.split(","):
         out, P = _dir(m, smoke, "bfloat16"), plan_for(m, smoke)
         calib = json.load(open(os.path.join(out, "calib_pos.json"), encoding="utf-8"))
+        _require_complete(out, "testpos")
         Z = rows_from_stage(load_stage(os.path.join(out, "testpos")), excluded, len(calib["layers"]), P["K"])
         res_m[m] = evaluate(Z, P)
         res_m[m]["calib_pos"] = {k: calib[k] for k in ("m", "scales", "break_table", "flags", "grid", "cal_clean_acc")}
@@ -216,6 +218,41 @@ def pos_control(models: str, item_noise: dict | None = None, smoke: bool = False
     res = {"rule": RULE, "models": res_m, "overall": overall(res_m), "summary": summary(res_m),
            "extract_info": info}
     return {"result": json.loads(json.dumps(res, default=float)), "rows": rows}
+
+
+def _stage_ids(d: str):
+    import glob
+
+    import numpy as np
+    files = sorted(glob.glob(os.path.join(d, "chunk_*.npz")))
+    return np.concatenate([np.load(f)["ids"] for f in files]).astype(str) if files else np.array([], dtype=str)
+
+
+def _require_complete(out: str, stage: str):
+    """Refuse to export a stage that is still running or was cut short: its completion record
+    (<stage>_info.json, written only after the last chunk) must exist, and its item ids must be
+    exactly the registered test stage's, in order."""
+    import json
+    ip = os.path.join(out, f"{stage}_info.json")
+    if not os.path.exists(ip):
+        raise RuntimeError(f"{out}: {stage} has no completion record ({stage}_info.json); wait for the GPU job to finish")
+    n = json.load(open(ip, encoding="utf-8")).get("n_test")
+    got, ref = _stage_ids(os.path.join(out, stage)), _stage_ids(os.path.join(out, "test"))
+    if n is not None and len(got) != n:
+        raise RuntimeError(f"{out}: {stage} has {len(got)} items, its completion record says {n}")
+    if len(ref) and (len(got) != len(ref) or (got != ref).any()):
+        raise RuntimeError(f"{out}: {stage} item ids are not the registered test items ({len(got)} vs {len(ref)})")
+
+
+def _git_state() -> dict:
+    import subprocess
+    try:
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "experiments", "mirror"],
+                                    capture_output=True, text=True).stdout.strip())
+        return {"sha": sha, "code_dirty": dirty}
+    except Exception:
+        return {"sha": None, "code_dirty": None}
 
 
 def committed_item_noise(models: str) -> dict:
@@ -315,6 +352,8 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
         if readpos == "all":
             try:
                 res["launch_git_sha"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+                res["launch_git_sha_is"] = ("the revision of this CPU export (--readpos all); the GPU runs record "
+                                            "theirs in extract_info.<model>.launch_git")
             except Exception:
                 pass
             for m, data in out["rows"].items():
@@ -345,11 +384,11 @@ def main(model: str = "", smoke: bool = False, stages: str = "download,extract,a
         print(download.remote(model))
     gstage = next((g for g in ("testpos", "testrep", "tdelta", "extract") if g in st), None)
     if gstage and spawn:
-        call = ex.spawn(model, smoke, dtype, gpu, mem, gstage)
+        call = ex.spawn(model, smoke, dtype, gpu, mem, gstage, _git_state())
         print(gstage, "spawned:", call.object_id, "- the client can exit now; run --stages analyze when the app stops")
         return
     if gstage:
-        info = ex.remote(model, smoke, dtype, gpu, mem, gstage)
+        info = ex.remote(model, smoke, dtype, gpu, mem, gstage, _git_state())
         print("extract done:", {k: info.get(k) for k in ("timing", "equivalence", "modal")})
     if "analyze" in st:
         files = analyze.remote(model, smoke, dtype, variant)

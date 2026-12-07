@@ -95,9 +95,9 @@ found it BLIND: 0.517, 95% interval [0.501, 0.533], with DM 0.497. On the same f
    - `V_fix` sees both the perturbed question and the position where the answer distribution
      was computed. Addendum 8 perturbed only that position, with the question clean. `V_fix`
      then tracked the break barely or not at all (0.49–0.52; no model READS, two NOT READ, three
-     INDETERMINATE; outcome INCONCLUSIVE). So there is no evidence that it reads the
-     answer-time state; it may recompute from the question, or read the position below the
-     noised layer. The contrast with ITEM noise is descriptive, since the two perturbations
+     INDETERMINATE; outcome INCONCLUSIVE). So this test gives no evidence that it reads the
+     answer-time state, though in the three unresolved models a small effect is not ruled out.
+     It may recompute from the question, or read the position below the noised layer. The contrast with ITEM noise is descriptive, since the two perturbations
      differ (see "Does the fixed-letter check read the answer-time state, or recompute
      it?").
    - Whether it registers the flip itself, or is a graded readout of how the displayed letter
@@ -584,35 +584,61 @@ Break rate is the share of clean-correct draws whose answer breaks, over the six
   - That comparison is descriptive, as registered. Noise at one position is a different
     perturbation from noise across the question, so the effect sizes are not directly
     comparable.
-  - The three Instruct models have 95% intervals just above 0.5 but below the registered bar,
-    so they are INDETERMINATE. After matching on disruption, two of the three are BLIND.
+  - The two Base models that are NOT READ meet the registered BLIND verdict: their 90%
+    intervals lie inside 0.47–0.53.
+  - The three Instruct models are not resolved either way. Their point estimates (0.519–0.521)
+    are below the 0.53 a SIGNAL verdict needs, and their 95% intervals exclude 0.5. But the
+    upper ends of those intervals (0.532, 0.537 and 0.534) pass 0.53, so BLIND cannot be given
+    either. A small effect in these three is not ruled out. After matching on disruption
+    (MDA_CC|δ), Qwen-7B Instruct and OLMo-7B Instruct are BLIND and Qwen-1.5B Instruct is
+    INDETERMINATE.
 - **The noise acts.**
   - It breaks 18–23% of clean-correct draws.
-  - Softmax, read at the perturbed position, is SIGNAL in all six (0.67–0.71).
+  - Softmax, read at the perturbed position, is SIGNAL in all six (0.67–0.71), and its class
+    is STATE-READING in all six.
   - The model judging its own new letter (`V_cons`) is STATE-READING in all six (0.59–0.86).
 - **By depth** (descriptive; no interval is computed per layer). `V_fix`'s MDA_CC at quarter,
-  half and three-quarter depth, both scales pooled:
+  half and three-quarter depth, both scales pooled, under this noise and, at the same layer,
+  under ITEM noise (pooled from the per-cell counts in each model's committed
+  `metrics_v2.json`; `experiments/exp2_pos.py::item_noise_by_layer`):
 
-  | Model | ¼ depth | ½ depth | ¾ depth |
+  | Model | ¼ depth: here / ITEM | ½ depth: here / ITEM | ¾ depth: here / ITEM (ITEM pairs) |
   |---|---|---|---|
-  | Qwen-1.5B Base | 0.524 | 0.518 | 0.490 |
-  | Qwen-1.5B Instruct | 0.537 | 0.527 | 0.496 |
-  | Qwen-7B Base | 0.490 | 0.524 | 0.467 |
-  | Qwen-7B Instruct | 0.519 | 0.540 | 0.510 |
-  | OLMo-7B Base | 0.525 | 0.480 | 0.479 |
-  | OLMo-7B Instruct | 0.530 | 0.544 | 0.495 |
+  | Qwen-1.5B Base | 0.524 / 0.646 | 0.518 / 0.566 | 0.490 / 0.485 (5,277) |
+  | Qwen-1.5B Instruct | 0.537 / 0.654 | 0.527 / 0.560 | 0.496 / 0.487 (5,354) |
+  | Qwen-7B Base | 0.490 / 0.674 | 0.524 / 0.610 | 0.467 / 0.468 (1,095) |
+  | Qwen-7B Instruct | 0.519 / 0.671 | 0.540 / 0.600 | 0.510 / 0.499 (367) |
+  | OLMo-7B Base | 0.525 / 0.590 | 0.480 / 0.512 | 0.479 / 0.513 (853) |
+  | OLMo-7B Instruct | 0.530 / 0.648 | 0.544 / 0.532 | 0.495 / 0.558 (430) |
 
-  - Averaged over the five testable models: 0.520 at quarter depth, 0.523 at half depth and
-    0.490 at three-quarter depth. The two shallower cells sit slightly above the deepest one,
-    and every cell is at most 0.54.
-  - Against the ITEM-noise value the drop at quarter depth is large only for the Qwen-7B pair
-    (0.490 against 0.620, 0.519 against 0.628). It is under 0.04 for Qwen-1.5B Instruct (0.537
-    against 0.574) and OLMo-7B Base (0.525 against 0.549).
-- **Checks.** All validity checks pass in all six models:
+  - Averaged over the five testable models, `V_fix` here is 0.520 at quarter depth, 0.523 at
+    half depth and 0.490 at three-quarter depth.
+  - The pooled per-layer values are all at most 0.544. Single cells (one layer, one scale)
+    reach higher: 0.583 in OLMo-7B Instruct and 0.564 in OLMo-7B Base, both at quarter depth
+    and the lower scale, on 633 and 942 pairs.
+  - Matched by depth, the gap to ITEM noise is largest at quarter depth: 0.07–0.18 in all six
+    models. At half depth it is −0.01 to 0.09. At three-quarter depth `V_fix` is near chance
+    under ITEM noise as well (0.47–0.56, often on few pairs), so there is little to compare.
+    So the gap is not an artefact of pooling the deepest cell, where ITEM noise shows no
+    tracking either.
+- **Checks.** All registered validity checks of this addendum pass in all six models:
   - `oracle_margin` is exactly 1.0;
-  - noise after the last layer changes the letters on every item and leaves every verdict
-    exactly unchanged (max difference 0.0);
+  - noise after the last layer leaves every verdict exactly unchanged (max difference 0.0). It
+    changes the letter logits on every question, and the top letter on 10–49% of them (9.8% in
+    Qwen-7B Instruct, 48.9% in Qwen-1.5B Base);
   - there are no calibration flags.
+- **Cached path against a full recompute** (registered check 2, as amended in addendum 1:
+  identical answers, letter and verdict log-odds within 0.5 in bf16). It ran on 8 calibration
+  items, a clean and a noised row each, with the noise at the read position.
+  - Five models pass: answers identical in all 16 rows; maximum differences 0.06–0.42 (letters)
+    and 0.03–0.35 (verdicts).
+  - **OLMo-7B Instruct does not.** The answer differs in one of 16 rows (maximum differences
+    0.15 and 0.06). The same happened in the registered OLMo-7B Base run, where the row was a
+    near-tie. Here the margin of that row was not recorded, so it is not known whether it is
+    one.
+  - Check 2 is not among this addendum's validity checks, so the rule does not change. OLMo-7B
+    Instruct is INDETERMINATE, which counts toward neither READS nor NOT READ. Without it the
+    overall outcome is still INCONCLUSIVE.
 - **Clean rows.** The run computes the clean question once at batch size 1, where the
   registered run batched it. Against the registered clean rows, the clean top letter agrees
   on 98.7–99.7% of questions; mean |ΔT_X| is 0.01–0.08 log-odds (bf16 differences). Gate G2
@@ -627,9 +653,9 @@ Break rate is the share of clean-correct draws whose answer breaks, over the six
   - `V_cons` steps at the flip in all six (ρ 0.56–0.91).
 
 **What this changes in the reading.**
-- **No evidence that `V_fix` reads the answer-time state.** It does not use what noise at
-  these layers changes at the answer position: two models are BLIND, and three are near chance
-  but not resolved.
+- **No model meets READS.** Two models (Qwen-7B Base, OLMo-7B Base) are NOT READ: there
+  `V_fix` does not use what noise above these layers changes at the answer position. The three
+  Instruct models are near chance but unresolved, and a small effect there is not ruled out.
 - **What NOT READ cannot show** (as amended before any data):
   - The noise reaches the verdict only above layer j. A check that reads the answer position at
     layer j or below would see the clean state and also look NOT READ.
@@ -639,11 +665,14 @@ Break rate is the share of clean-correct draws whose answer breaks, over the six
   - The per-layer numbers do not settle between them. The shallower cells, where the noise is
     visible through more layers, are slightly higher, which is the direction the layer caveat
     predicts. No interval is computed per layer.
+  - At quarter depth the noise reaches the verdict through three-quarters of the network, and
+    there the gap to ITEM noise is largest (0.07–0.18). That is where the layer caveat bites
+    least. It is still a comparison of two perturbations.
 - **For any write-up.**
   - Say that when only the model's answer position is perturbed and the question is left
     clean, the "after" check barely tracks whether the answer broke (within about 0.02 of
     chance), while it tracks it at 0.55–0.63 when the question is perturbed. The registered
-    outcome is INCONCLUSIVE, with no model READS.
+    outcome is INCONCLUSIVE: no model READS, two are NOT READ, and three are unresolved.
   - One interpretation is that the check's tracking depends mainly on the question, not on
     the state where the answer was computed. It rests on comparing two perturbations, which
     the pre-registration called descriptive. The design also cannot rule out reading that

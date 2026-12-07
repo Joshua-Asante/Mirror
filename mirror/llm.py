@@ -264,12 +264,13 @@ class TreeRunner:
     def full_recompute(self, item_ids: torch.Tensor, noise_row: dict | None, branch: str, read_noise_row: dict | None = None):
         """One row, no KV cache: demo + item + branch in a single forward, noise added at ITEM
         positions. noise_row: {j: tensor [L, d]}. read_noise_row: {j: tensor [d]} added at the
-        answer-read position of the branch (addendum 8). Returns (letter logits [4] or None, verdict log-odds or None)."""
+        answer-read position of the branch (addendum 8), ignored for IK. Returns (letter logits [4] or None, verdict log-odds or None)."""
         L = item_ids.shape[1]
         bid = self.branch_ids[branch]
         ids = torch.cat([self.demo_ids, item_ids, bid], 1)
         handles = []
-        for j, e in (read_noise_row or {}).items():
+        # IK has no answer position: read-position noise never applies to it (as in run_item)
+        for j, e in ((read_noise_row or {}) if branch != "IK" else {}).items():
             e = e.to(self.device, self.dtype)
 
             def rhook(_m, _i, out, e=e):

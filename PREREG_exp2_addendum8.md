@@ -239,3 +239,34 @@ any model has been run with this design:
    registered 50 rows. The design and the draws are unchanged.
 
 The rule, the thresholds and the expectations did not change.
+
+## Clarification, 2026-12-07, after the data (wording only; nothing here changes the rule)
+
+An independent review after the runs pointed out that the last sentence of the revision above
+is too broad. Changes 1 and 2 could change a model's outcome in edge cases:
+- **Precedence.** Under the first code, a model that failed gate G2 and also failed a mechanical
+  check (oracle or blind row) was NOT TESTABLE. Under the revision it is INVALID.
+- **Softmax check.** The first text required SIGNAL for every model; the first code accepted
+  SIGNAL or UNDETERMINED for every model. The revision requires SIGNAL for testable models
+  only. So a testable model with an UNDETERMINED softmax went from valid (first code) to
+  INVALID, and a model that is not testable with a non-SIGNAL softmax went from INVALID (first
+  text) to NOT TESTABLE.
+
+The sentence should read: "The thresholds and the expectations did not change. The rule
+changed only in the edge cases listed in the clarification below." The revision was committed
+at `ad2329f` (03:50 UTC), before any run of this design; the outputs came at `e9b4343` (04:36
+UTC). None of the edge cases occurred: every model passed both mechanical checks, and softmax
+was SIGNAL in all six.
+
+The same review found three places where the code did not match this text. They are fixed in
+the code and change no outcome:
+- **Overall.** The text counts testable models only; the code also counted an INVALID model as
+  testable. It now excludes INVALID models, as written. No model was INVALID.
+- **Blind check.** A NaN difference passed the "within 0.01" test. It now fails. Every
+  difference was exactly 0.0.
+- **Metrics "exactly as in the v2 analysis."** The code upcast the stored float32 values to
+  float64, gave softmax no class, and did not carry the tie rates and the "unmeasurable" flag.
+  It now matches v2 on all four. Recomputed from the committed rows, no verdict, class or
+  outcome changed. Softmax's clean AUROC moved in the fifth decimal in three models, and
+  softmax's class is STATE-READING in all six. No report is tied in more than 0.01% of its
+  comparisons.
