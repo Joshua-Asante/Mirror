@@ -337,7 +337,10 @@ def write_from_rows(root: str = os.path.join("results", "exp2")) -> dict:
 
 if __name__ == "__main__":
     if "--from-rows" in sys.argv:
-        sys.exit(1 if verify() else 0)
+        problems = verify()
+        for p in problems:
+            print("PROBLEM:", p, file=sys.stderr)
+        sys.exit(1 if problems else 0)
     if "--write-from-rows" in sys.argv:
         d = write_from_rows()
         print(summary(d["models"]).encode("ascii", "replace").decode("ascii"))

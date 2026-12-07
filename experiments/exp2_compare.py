@@ -5,6 +5,10 @@
 
 Comparisons use MDA_CC only, which does not depend on where disruption is measured, so for a
 model without a v2 analysis (the fp32 run) the "excl" counts are used: they are identical.
+
+Only the plain-format run keys of the original analyses are read (RUN_KEYS): the addendum 9 chat
+runs ("<model>-chat") are compared with their plain runs in chat.json (experiments.exp2_chat),
+so adding their exports does not change these files.
 """
 from __future__ import annotations
 
@@ -19,6 +23,8 @@ ROOT = "results/exp2"
 WITHIN = [("softmax", "IK"), ("V_cons", "V_text"), ("probe_rank@R", "IK"), ("probe_clean@A", "softmax"), ("V_fix", "IK")]
 ACROSS = ["IK", "V_fix", "softmax"]
 SIZES = ["qwen1.5b", "qwen7b", "olmo2-7b"]
+# the run directories of the original plain-format runs (bf16, and the fp32 reruns of addendum 1)
+RUN_KEYS = tuple(f"{s}-{v}" for s in SIZES for v in ("base", "instruct")) + ("qwen1.5b-instruct_fp32", "qwen7b-instruct_fp32")
 
 
 def rule(point, lo95, hi95, lo90, hi90):
@@ -41,8 +47,8 @@ def main(variant: str = "registered"):
     out = {"within_model": {}, "instruct_minus_base": {}, "bf16_minus_fp32": {}, "variant": variant}
     sfx = "" if variant == "registered" else "_" + variant
     Z = {}
-    for m in sorted(os.listdir(ROOT)):
-        if m.endswith("_smoke") or not os.path.isdir(os.path.join(ROOT, m)):
+    for m in sorted(RUN_KEYS):
+        if not os.path.isdir(os.path.join(ROOT, m)):
             continue
         for cand in ([sfx, "_excl"] if variant == "v2" else [sfx]):
             f = os.path.join(ROOT, m, f"per_input{cand}.npz")

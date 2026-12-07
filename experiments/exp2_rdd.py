@@ -425,7 +425,10 @@ def verify(root: str = os.path.join("results", "exp2"), keys=REGISTERED, plan: d
 
 if __name__ == "__main__":
     if "--from-rows" in sys.argv:
-        sys.exit(1 if verify() else 0)
+        problems = verify()
+        for p in problems:
+            print("PROBLEM:", p, file=sys.stderr)
+        sys.exit(1 if problems else 0)
     if "--write-from-rows" in sys.argv:          # regenerate rdd.json from the committed arrays
         import hashlib
         import subprocess

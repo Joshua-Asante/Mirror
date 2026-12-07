@@ -35,6 +35,16 @@ SAME, HIGHER, LOWER, INDET, NT, INVALID = "SAME", "HIGHER", "LOWER", "INDETERMIN
 FRESH = {"olmo2-7b-instruct": "metrics_rep.json"}
 ROBUST, CHAT_HIGHER, CHAT_LOWER, INCONCLUSIVE = "FORMAT-ROBUST", "CHAT HIGHER", "CHAT LOWER", "INCONCLUSIVE"
 CHAT_SUFFIX = "-chat"                          # as experiments.exp2.CHAT_SUFFIX (a test checks)
+DTYPE = "bfloat16"                             # the registered precision of both formats
+# What each model's pinned tokenizer gives: the sha256 of its chat template and the token index of
+# the answer-read ":" in the chat format. tests/test_chat.py recomputes both from the pinned
+# tokenizers (skipped where they are not cached), so a run that used another template, or read
+# the letters elsewhere, fails the provenance check.
+EXPECTED_CHAT = {
+    "qwen1.5b-instruct": {"chat_template_sha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f", "read_pos": 15},
+    "qwen7b-instruct": {"chat_template_sha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f", "read_pos": 15},
+    "olmo2-7b-instruct": {"chat_template_sha256": "fe689ffbd6a4e2d0532d7480696b065b10e0e1eff3f9b9fc4bea415761e4bf4a", "read_pos": 15},
+}
 
 
 EQUIV_TOL = 0.5                                # addendum 1, check 2 in bf16: identical answers, log-odds within 0.5
@@ -129,7 +139,9 @@ def invalid_reasons(m: dict) -> list:
 def provenance_problems(model: str, mp: dict, mc: dict, P: dict, C: dict) -> list:
     """The two files of each format must come from the right run: the chat file from the
     registered chat extraction of this model, the plain file from its registered plain run, and
-    each per-question file must reproduce its own metrics' pooled MDA_CC and pair count."""
+    each per-question file must reproduce its own metrics' pooled MDA_CC and pair count. Both
+    must be in the registered bf16, and the chat run must record the pinned template and read
+    position (EXPECTED_CHAT), so an fp32 or otherwise altered rerun under the same run key fails."""
     from experiments.exp2 import MODELS as RUNS
     out = []
     cp, cc = mp.get("config") or {}, mc.get("config") or {}
@@ -137,8 +149,9 @@ def provenance_problems(model: str, mp: dict, mc: dict, P: dict, C: dict) -> lis
         out.append(f"chat metrics are from run {cc.get('model')!r}, not {model + CHAT_SUFFIX!r}")
     if cc.get("format") != "chat":
         out.append(f"chat metrics record format {cc.get('format')!r}, not 'chat'")
-    if not cc.get("chat_template_sha256") or cc.get("read_pos") in (None, 1):
-        out.append("chat metrics lack the chat template hash or a chat read position")
+    for k, want in EXPECTED_CHAT[model].items():
+        if cc.get(k) != want:
+            out.append(f"chat metrics record {k} {cc.get(k)!r}, not the pinned tokenizer's {want!r}")
     if cc.get("chat_token_agreement") is None:
         out.append("chat metrics lack chat_token_agreement")
     if cp.get("model") != model:
@@ -150,6 +163,8 @@ def provenance_problems(model: str, mp: dict, mc: dict, P: dict, C: dict) -> lis
             out.append(f"{name} metrics are not from a full run (smoke={c.get('smoke')!r})")
         if c.get("revision") != RUNS[model][1]:
             out.append(f"{name} metrics are from model revision {c.get('revision')!r}, not the registered one")
+        if c.get("dtype") != DTYPE:
+            out.append(f"{name} metrics are in {c.get('dtype')!r}, not the registered {DTYPE}")
     for name, m, Z in (("plain", mp, P), ("chat", mc, C)):
         if m.get("variant") != "v2":
             out.append(f"{name} metrics are variant {m.get('variant')!r}, not v2")
@@ -290,7 +305,10 @@ def verify(root: str = os.path.join("results", "exp2"), models=MODELS, n_boot: i
 
 if __name__ == "__main__":
     if "--verify" in sys.argv:
-        sys.exit(1 if verify() else 0)
+        problems = verify()
+        for p in problems:
+            print("PROBLEM:", p, file=sys.stderr)
+        sys.exit(1 if problems else 0)
     import subprocess
     out = assemble()
     try:

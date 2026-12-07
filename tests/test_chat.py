@@ -144,10 +144,11 @@ def _write(root, model, shift, seed, n=500, checks=None, gates=None, verdict="SI
     perm = rng.permutation(n)                                        # order must not matter
     np.savez_compressed(os.path.join(root, model, "per_input_v2.npz"), **{k: v[perm] for k, v in Z.items()})
     chat = is_chat(model)
-    config = {"model": model, "revision": MODELS[base_key(model)][1], "smoke": False,
+    config = {"model": model, "revision": MODELS[base_key(model)][1], "smoke": False, "dtype": "bfloat16",
               "equivalence": equivalence or {"argmax_agreement": 1.0, "max_abs_diff_letters": 0.3, "max_abs_diff_verdict": 0.2}}
     if chat:
-        config.update({"format": "chat", "chat_template_sha256": "abc", "read_pos": 15, "chat_token_agreement": 1.0})
+        from experiments.exp2_chat import EXPECTED_CHAT
+        config.update({"format": "chat", **EXPECTED_CHAT[base_key(model)], "chat_token_agreement": 1.0})
     config.update(cfg or {})
     m = {"variant": "v2", "clean": {"acc": 0.6, "T_mass": 0.9, "IK_mass": 0.9, "letter_mass": 0.95},
          "calib": {"scales": {}, "break_table": {}, "flags": [], "cal_clean_acc": 0.6},
@@ -253,11 +254,18 @@ def test_provenance_and_alignment_are_enforced(tmp_path):
                 lambda: _write(root, m0 + "-chat", {}, 20, cfg={"smoke": True}),
                 lambda: _write(root, m0 + "-chat", {}, 20, cfg={"revision": "main"}),
                 lambda: _write(root, m0 + "-chat", {}, 20, cfg={"chat_template_sha256": None}),
+                # Codex's cases: another template, another read position, an fp32 rerun (either format)
+                lambda: _write(root, m0 + "-chat", {}, 20, cfg={"chat_template_sha256": "0" * 64}),
+                lambda: _write(root, m0 + "-chat", {}, 20, cfg={"read_pos": 2}),
+                lambda: _write(root, m0 + "-chat", {}, 20, cfg={"dtype": "float32"}),
+                lambda: _write(root, m0, {}, 10, cfg={"dtype": "float32"}),
                 lambda: _write(root, m0 + "-chat", {}, 20, cfg={"model": models[1] + "-chat"})):
+        _write(root, m0, {}, 10)
         _write(root, m0 + "-chat", {}, 20)
         bad()
         with pytest.raises(ValueError):
             X.assemble(root, models, n_boot=50)
+    _write(root, m0, {}, 10)
     # the right metrics with another run's per-question file
     _write(root, m0 + "-chat", {}, 20)
     _write(str(tmp_path / "elsewhere"), m0 + "-chat", {}, 99)
@@ -270,6 +278,45 @@ def test_provenance_and_alignment_are_enforced(tmp_path):
     C["ids"][-1] = C["ids"][0]
     with pytest.raises(ValueError, match="more than one row"):
         X.paired_delta(P, C, "IK", n_boot=10)
+
+
+def test_expected_chat_template_and_read_position_are_the_pinned_tokenizers():
+    """EXPECTED_CHAT, which the provenance check compares the chat runs against, is what each
+    model's pinned tokenizer gives: the template digest, and the read position the runner derives
+    (the last token of the answer prefix)."""
+    import hashlib
+    from experiments.exp2 import MODELS
+    from experiments.exp2_chat import EXPECTED_CHAT
+    for m, want in EXPECTED_CHAT.items():
+        repo, rev = MODELS[m]
+        try:
+            tok = transformers.AutoTokenizer.from_pretrained(repo, revision=rev, local_files_only=True)
+        except Exception:
+            pytest.skip(f"{m} tokenizer not cached locally")
+        fmt = llm.chat_format(tok, DEV)
+        assert fmt["template_sha256"] == hashlib.sha256(str(tok.chat_template).encode()).hexdigest()
+        assert fmt["template_sha256"] == want["chat_template_sha256"], m
+        assert len(tok(fmt["ans"], add_special_tokens=False).input_ids) - 1 == want["read_pos"], m
+
+
+def test_verify_cli_reports_its_problems(tmp_path):
+    """The --verify command names what failed on stderr, not only the exit status."""
+    import shutil
+    import subprocess
+    import sys
+    from experiments import exp2_chat as X
+    root = tmp_path / "results" / "exp2"
+    for i, m in enumerate(X.MODELS):
+        _write(str(root), m, {}, 10 + i)
+        _write(str(root), m + "-chat", {}, 20 + i)
+    m0 = X.MODELS[0]
+    json.dump({"models": {}}, open(root / "chat.json", "w"))
+    shutil.copytree(root / m0, root / (m0 + "-chat"), dirs_exist_ok=True)   # a plain run in the chat directory
+    env = dict(os.environ, PYTHONPATH=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    r = subprocess.run([sys.executable, "-m", "experiments.exp2_chat", "--verify"], cwd=tmp_path, env=env,
+                       capture_output=True, text=True)
+    assert r.returncode == 1
+    assert "PROBLEM:" in r.stderr and "not the registered models" in r.stderr and "registered runs" in r.stderr
 
 
 def test_common_weight_comparison_is_reported():
@@ -321,3 +368,24 @@ def test_same_pass_disruption_only_for_chat_extractions(tmp_path):
     json.dump({"format": "chat"}, open(tmp_path / "extract_info.json", "w"))
     TD, from_test = disruption_source(str(tmp_path), T)
     assert from_test and TD is T
+
+
+def test_legacy_comparisons_reproduce_with_the_chat_exports_present(tmp_path, monkeypatch):
+    """exp2_compare reads only the original plain-format runs: with the three chat directories
+    beside them it still regenerates the committed comparisons files exactly."""
+    import glob
+    import shutil
+    from experiments import exp2_compare as E
+    src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "exp2")
+    files = glob.glob(os.path.join(src, "*", "per_input*.npz"))
+    if not any(os.path.basename(os.path.dirname(f)).endswith("-chat") for f in files):
+        pytest.skip("chat exports not present")
+    for f in files:
+        d = tmp_path / os.path.basename(os.path.dirname(f))
+        d.mkdir(exist_ok=True)
+        shutil.copy(f, d)
+    monkeypatch.setattr(E, "ROOT", str(tmp_path))
+    for variant, name in (("registered", "comparisons.json"), ("v2", "comparisons_v2.json"), ("excl", "comparisons_excl.json")):
+        E.main(variant)
+        got = json.load(open(tmp_path / name, encoding="utf-8"))
+        assert got == json.load(open(os.path.join(src, name), encoding="utf-8")), name

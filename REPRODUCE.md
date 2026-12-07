@@ -9,7 +9,7 @@ PowerShell, set `$env:PYTHONIOENCODING = "utf-8"` first.
 pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 pip install -r requirements.txt
 python -m scripts.fetch_test_fixtures      # three tokenizers at pinned revisions, a few MB
-python -m pytest -q -rs                    # 102 tests; -rs lists any skips
+python -m pytest -q -rs                    # 105 tests; -rs lists any skips
 ```
 
 Without the fixtures, the tokenizer-dependent tests in `tests/test_exp2.py` skip rather than
@@ -33,7 +33,7 @@ commands regenerate every comparison, scorecard and figure from them:
 ```bash
 python -m experiments.exp2_compare                      # comparisons.json
 python -m experiments.exp2_compare --variant excl       # comparisons_excl.json
-python -m experiments.exp2_compare --variant v2         # comparisons_v2.json
+python -m experiments.exp2_compare --variant v2         # comparisons_v2.json (original plain runs only; chat runs are in chat.json)
 python -m experiments.exp2_score                        # scorecard.json      (registered)
 python -m experiments.exp2_score --variant excl         # scorecard_excl.json
 python -m experiments.exp2_score --variant v2           # scorecard_v2.json
