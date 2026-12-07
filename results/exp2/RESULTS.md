@@ -762,8 +762,12 @@ the whole registered design for the three Instruct models in each model's own ch
     - The answer differs in one of 16 rows.
     - Letter logits differ by up to 0.83 and verdict log-odds by up to 2.13 (bf16).
     - Check 2, as amended in addendum 1, allows 0.5, with identical answers.
-  - Its plain run was already at 0.53 for the letters and was accepted when reported. The other
-    two chat runs pass: letters 0.47 and 0.13, verdicts 0.29 and 0.10, all answers identical.
+  - Its plain run also exceeded the tolerance (0.53 on the letters, answers identical). An fp32
+    rerun showed that breach affected none of its estimates (see "Checks"). The chat breach is
+    larger (an answer differs, verdict log-odds 2.13), and no fp32 check was run for it. The
+    rule names only the chat run, so the outcome stands either way.
+  - The other two chat runs pass: letters 0.47 and 0.13, verdicts 0.29 and 0.10, all answers
+    identical.
   - This concerns how closely two orders of computation agree for that model in that format. It
     is not a finding about format.
   - Whether it affects the test-stage numbers is not known. Checking it, for example in fp32,
@@ -854,9 +858,14 @@ the registered observer suggested.
 | Gate G2 (Yes/No mass ≥ 0.8, clean AUROC ≥ 0.55) | `IK` fails at both 1.5B models; `V` fails at 1.5B-Base; all pass at 7B |
 | Ties in matched comparisons | 0 |
 
-The two cached-path breaches leave Qwen-7B-Instruct and OLMo-7B-Base provisional under a
-strict reading. For Qwen-7B-Instruct the fp32 rerun shows the breach did not affect any
-estimate; no fp32 check was run for OLMo-7B-Base.
+The two cached-path breaches in the registered plain runs leave Qwen-7B-Instruct and
+OLMo-7B-Base provisional under a strict reading. For Qwen-7B-Instruct the fp32 rerun shows the
+breach did not affect any estimate; no fp32 check was run for OLMo-7B-Base. The later runs add
+two more:
+- OLMo-7B-Instruct's addendum-8 run (one answer of 16);
+- Qwen-7B-Instruct's addendum-9 chat run (one answer of 16; letters 0.83, verdicts 2.13).
+
+The second makes that chat run INVALID under addendum 9's rule (see those sections).
 
 ## Limitations
 

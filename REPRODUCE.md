@@ -154,6 +154,6 @@ Then run the CPU rescoring commands above.
   and safetensors 0.8.0.
 - **Recorded per analysis:** new analyses record package versions in
   `config.analysis_versions`, and the launching commit in `config.launch_git` (its `dirty` flag
-  covers `experiments/` and `mirror/` only, from addendum 9 on).
+  covers `experiments/` and `mirror/` only, for analyses after addendum 9).
 - **Local CPU runs here:** Python 3.13.
 - **Pinned elsewhere:** model and MMLU revisions are in `experiments/exp2.py`.
